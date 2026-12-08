@@ -58,4 +58,11 @@ fi
 
 mkdir -p "$CACHE_DIR"
 touch "$SENTINEL"
+
+# Check the new token against the server, which also replaces any earlier
+# "rejected" result so shell/doctor.sh stops warning.
+CHECK="$(dirname "${BASH_SOURCE[0]}")/../tools/check-claude-token.sh"
+if [[ -x "$CHECK" ]]; then
+  "$CHECK" || true
+fi
 echo "Stored and verified. Open a new shell - CLAUDE_CODE_OAUTH_TOKEN will be set automatically."
