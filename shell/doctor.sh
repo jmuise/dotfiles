@@ -32,6 +32,16 @@ doctor() {
     issues=$((issues + 1))
   fi
 
+  # Last result from tools/check-claude-token.sh (run in the background by
+  # self-heal.sh). The variable being set says nothing about whether the
+  # token still works; a revoked one makes every new session ask for /login.
+  local token_health
+  token_health="$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/claude-token.health" 2>/dev/null || true)"
+  if [[ "$token_health" == rejected* ]]; then
+    printf '\033[0;33m⚠\033[0m The stored Claude Code token was rejected (revoked or expired), so every new session will ask you to /login. Fix: ~/code/dotfiles/secrets/setup-claude-token.sh, then open a new shell\n'
+    issues=$((issues + 1))
+  fi
+
   if [[ -f "${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/openrouter-token.configured" && -z "${OPENROUTER_API_KEY:-}" ]]; then
     printf '\033[0;33m⚠\033[0m OpenRouter key forwarding is configured but OPENROUTER_API_KEY is unset this session — see secrets/README.md\n'
     issues=$((issues + 1))
