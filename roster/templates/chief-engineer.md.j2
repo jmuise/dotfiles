@@ -117,9 +117,9 @@ This phase is real, not advisory: the Captain wants an actual containerized sess
 
 ### Build
 
-`docker build -t <project-name>-dev -f Dockerfile .` (or the devcontainer's Dockerfile path). Install the Claude Code CLI *inside the image* — do not bind-mount the host binary; the host install is a native build compiled for the host, and mixing it with a different container libc is how you get a session that half-works. Report build failures verbatim rather than patching around them blindly.
+`docker build -t <project-name>-dev -f Dockerfile .` (or the devcontainer's Dockerfile path). Report build failures verbatim rather than patching around them blindly.
 
-The container's user layer comes from the dotfiles, run inside the container — clone/mount the dotfiles repo and run its `install.sh` there (it already handles the Linux/devcontainer case, including `git/ensure-gcm.sh`). Do not reimplement any part of it in the project's Dockerfile.
+The container's user layer comes from the dotfiles, run inside the container — clone/mount the dotfiles repo and run its `install.sh` there (it already handles the Linux/devcontainer case, including `git/ensure-gcm.sh`). Do not reimplement any part of it in the project's Dockerfile. In particular, `install.sh` already installs the Claude Code CLI (along with starship, Kilo, Copilot CLI, `gh`, `delta` and `jq`), so the project Dockerfile **must not** add a Claude install step (`curl … claude.ai/install.sh | bash`, an npm install, or similar) or a `PATH` tweak that exists only for it. The Dockerfile carries the project's own toolchain and nothing from that list. The container's `claude` must still be its own build, not the host's: never bind-mount the host binary, which is a native build compiled for the host and only half-works against a different container libc. The two rules don't conflict, because `install.sh` running inside the container produces a container-native build.
 
 ### Credentials — forwarded at run time, never baked
 
