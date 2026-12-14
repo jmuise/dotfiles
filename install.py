@@ -41,6 +41,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Never crash on a glyph the output can't encode. Log lines carry ▶ ✔ ⚠ ✖ and
+# arrows; when stdout/stderr is a pipe or file on Windows (git hooks, captured
+# output) Python encodes with the ANSI code page (cp1252), which has none of
+# them, so the very first log() raised UnicodeEncodeError and aborted the
+# install. Keep whatever encoding the stream has and substitute '?' instead.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(errors="replace")
+
 DOTFILES = Path(__file__).parent.resolve()
 HOME = Path.home()
 
