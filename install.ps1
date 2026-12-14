@@ -327,8 +327,8 @@ if ($DryRun) {
 log "Scoop packages..."
 if (Get-Command scoop -ErrorAction SilentlyContinue) {
   $scoopEntries = Get-Content "$DOTFILES\packages\scoop.txt" |
-    ForEach-Object { $_.Trim() } |
-    Where-Object { $_ -and $_ -notmatch '^#' }
+    ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } |
+    Where-Object { $_ }
 
   # Add any non-main buckets referenced in scoop.txt
   $bucketsDir = "$HOME\scoop\buckets"
@@ -380,8 +380,8 @@ if (Get-Command scoop -ErrorAction SilentlyContinue) {
 log "Winget packages..."
 if (Get-Command winget -ErrorAction SilentlyContinue) {
   $wingetIds = Get-Content "$DOTFILES\packages\winget.txt" |
-    ForEach-Object { $_.Trim() } |
-    Where-Object { $_ -and $_ -notmatch '^#' }
+    ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } |
+    Where-Object { $_ }
   foreach ($id in $wingetIds) {
     winget list --id $id -e --accept-source-agreements *>$null
     if ($LASTEXITCODE -eq 0) { continue }

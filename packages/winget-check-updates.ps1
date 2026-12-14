@@ -24,8 +24,8 @@ try {
   # curated package list - read from the working tree, since that's what
   # you actually edit when adding/removing a package
   $ids = Get-Content "$DOTFILES\packages\winget.txt" |
-    ForEach-Object { $_.Trim() } |
-    Where-Object { $_ -and $_ -notmatch '^#' }
+    ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } |
+    Where-Object { $_ }
 
   # latest version available in the winget repo for each package (not what's
   # installed locally - this is what proposes the update)
