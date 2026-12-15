@@ -168,6 +168,31 @@ def render(content: str, dst: Path, marker: str):
     dst.write_text(content, encoding="utf-8")
     success(f"rendered {dst}")
 
+def render_ssh_template(template: str, windows: bool) -> str:
+    """Resolve ssh/config.template's `# >>> unix-only` ... `# <<< unix-only`
+    blocks: keep their contents everywhere except Windows, where they're
+    dropped (Windows OpenSSH can't do Unix-socket connection sharing). The
+    marker lines themselves are always removed. Self-contained on purpose --
+    tests/test_ssh_config_render.py extracts and runs this function alone."""
+    out, inside, skipping = [], False, False
+    for n, line in enumerate(template.splitlines(keepends=True), 1):
+        tag = line.strip()
+        if tag == "# >>> unix-only":
+            # Unbalanced or nested markers would silently drop the rest of
+            # the file on Windows, so refuse them on every platform.
+            if inside:
+                raise ValueError(f"ssh/config.template:{n}: nested '# >>> unix-only'")
+            inside, skipping = True, windows
+        elif tag == "# <<< unix-only":
+            if not inside:
+                raise ValueError(f"ssh/config.template:{n}: '# <<< unix-only' without an opening marker")
+            inside, skipping = False, False
+        elif not skipping:
+            out.append(line)
+    if inside:
+        raise ValueError("ssh/config.template: '# >>> unix-only' is never closed")
+    return "".join(out)
+
 _EMPTY = subprocess.CompletedProcess([], 1, stdout="", stderr="")
 
 def run(*cmd, timeout=30, **kw):
@@ -675,10 +700,27 @@ if not ssh_config_local.exists():
 
 ssh_marker   = MARKER + "# Edit ssh/config.template or ~/.ssh/config.local, then re-run install.py.\n\n"
 ssh_template = (DOTFILES / "ssh" / "config.template").read_text(encoding="utf-8")
+ssh_template = render_ssh_template(ssh_template, windows=is_windows)
 ssh_rendered = ssh_marker + "Include ~/.ssh/config.local\n\n" + ssh_template
 render(ssh_rendered, ssh_dir / "config", ssh_marker)
 if not DRY_RUN and not is_windows:
     (ssh_dir / "config").chmod(0o600)
+    # ControlPath's directory. ssh never creates it, and without it every
+    # connection fails ("unix_listener: cannot bind ... No such file or
+    # directory", exit 255). A symlink there is left alone (mkdir/chmod
+    # would follow it and re-mode its target), as is anything that isn't a
+    # directory -- warn rather than abort the whole install.
+    sockets_dir = ssh_dir / "sockets"
+    if sockets_dir.is_symlink():
+        warn(f"{sockets_dir} is a symlink - leaving it alone; make sure its target is a 0700 directory you own")
+    elif sockets_dir.exists() and not sockets_dir.is_dir():
+        warn(f"{sockets_dir} exists but is not a directory - SSH connection sharing will fail until it is removed")
+    else:
+        sockets_dir.mkdir(mode=0o700, exist_ok=True)
+        if sockets_dir.stat().st_uid == os.getuid():
+            sockets_dir.chmod(0o700)
+        else:
+            warn(f"{sockets_dir} is not owned by you - not changing its mode")
 
 # ── VS Code ───────────────────────────────────────────────────────────────────
 if not is_devcontainer():
