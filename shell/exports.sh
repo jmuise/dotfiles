@@ -64,6 +64,43 @@ fi
 # Rust
 [[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
 
+# SSH agent on WSL: relay the Windows OpenSSH agent (keys loaded with
+# ssh-add.exe) into this distro via wsl2-ssh-agent, installed by
+# provision/roles/wsl (tasks/ssh_agent_bridge.yml). The Dev Containers
+# extension then forwards this SSH_AUTH_SOCK into every devcontainer, so keys
+# never have to be copied into one. Skipped when:
+#   - an agent socket is already live (e.g. this shell came in over `ssh -A`),
+#   - this isn't a WSL distro session, or is a container (the agent arrives
+#     forwarded there, not relayed) -- WSL sets WSL_DISTRO_NAME for distro
+#     sessions and containers don't inherit it,
+#   - WSL interop is off (the relay execs powershell.exe), or
+#   - wsl2-ssh-agent isn't installed.
+# Called by absolute path, never a PATH lookup, so a binary planted earlier
+# on PATH can't stand in for the checksum-verified one. Its output (a
+# `SSH_AUTH_SOCK=...; export` line) is not eval'd: the socket path is fixed
+# here and exported only once it exists. umask 077 makes the socket
+# owner-only even if ~/.ssh's 0700 is ever loosened. Starting is idempotent
+# -- a relay that's already running is left alone -- and failures go to a
+# log instead of being discarded.
+_wsl_agent_bin="$HOME/.local/bin/wsl2-ssh-agent"
+_wsl_agent_sock="$HOME/.ssh/wsl2-ssh-agent.sock"
+if [[ ! -S "${SSH_AUTH_SOCK:-}" ]] \
+   && [[ -n "${WSL_DISTRO_NAME:-}" && ! -f /.dockerenv && -z "${REMOTE_CONTAINERS:-}" ]] \
+   && [[ -e /proc/sys/fs/binfmt_misc/WSLInterop || -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]] \
+   && [[ -x "$_wsl_agent_bin" ]]; then
+  mkdir -p "$XDG_CACHE_HOME/dotfiles"
+  ( umask 077; "$_wsl_agent_bin" -socket "$_wsl_agent_sock" \
+      -log "$XDG_CACHE_HOME/dotfiles/wsl2-ssh-agent.log" >/dev/null 2>&1 )
+  # On a cold start the daemon forks and creates its socket a moment after
+  # the parent returns, so wait briefly (up to ~2s, first shell only).
+  for _wsl_agent_try in {1..40}; do
+    [[ -S "$_wsl_agent_sock" ]] && break
+    sleep 0.05
+  done
+  [[ -S "$_wsl_agent_sock" ]] && export SSH_AUTH_SOCK="$_wsl_agent_sock"
+fi
+unset _wsl_agent_bin _wsl_agent_sock _wsl_agent_try
+
 # fzf defaults
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
 export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'

@@ -12,6 +12,7 @@ no-op (one `set_fact`, one `debug`, nothing else).
 | WSL-specific apt packages | `tasks/apt.yml` | n/a (new; empty by default) | yes — no-op on `--check --diff` (empty list) |
 | gitconfig `[credential]` migration | `tasks/gitconfig_credential_migration.yml` | `wsl/migrate-gitconfig-credential.sh` | yes — WSL, real host |
 | Windows Credential Manager bridge | `tasks/gcm_bridge.yml` | `wsl/bridge-gcm.sh` | yes — WSL, real host |
+| Windows OpenSSH agent relay (`wsl2-ssh-agent` binary; started by `shell/exports.sh`) | `tasks/ssh_agent_bridge.yml` | n/a (new) | yes — WSL, real host: install, idempotent re-run, `ssh-add -l` lists Windows-side keys, key-only login to a LAN host |
 | `/etc/wsl.conf` (systemd) | `tasks/distro.yml` | n/a (new; no legacy equivalent); opt-in, `null` by default | yes — `--check --diff` only (root op; see "Verifying on a real WSL host") |
 
 `wsl/install-apt-packages.sh`, `wsl/bootstrap.ps1`, `wsl/detect-state.ps1`,
@@ -117,6 +118,9 @@ integrity isn't already guaranteed.
 | `wsl_windows_gitconfig_local` | `""` (discover) | override for the Windows-side `~/.gitconfig.local` path |
 | `wsl_gcm_bin_dir` | `~/.local/bin` | where the no-spaces wrapper script is installed |
 | `wsl_gcm_wrapper_name` | `dotfiles-gcm-bridge` | wrapper script filename |
+| `wsl_manage_ssh_agent_bridge` | `true` | master switch for `tasks/ssh_agent_bridge.yml` |
+| `wsl_ssh_agent_version` / `wsl_ssh_agent_assets` | `0.9.7` / per-arch name + sha256 | pinned `wsl2-ssh-agent` release; bump the version and both checksums together |
+| `wsl_ssh_agent_bin_dir` | `~/.local/bin` | where `wsl2-ssh-agent` is installed |
 | `wsl_manage_etc_wsl_conf` | `true` | master switch for `tasks/distro.yml` |
 | `wsl_etc_wsl_conf_become` | `true` | set `false` to dry-run `/etc/wsl.conf` without root |
 | `wsl_systemd_enabled` | `null` | desired value of `/etc/wsl.conf`'s `[boot] systemd`; `null` leaves it untouched (see below), `true`/`false` manage it |

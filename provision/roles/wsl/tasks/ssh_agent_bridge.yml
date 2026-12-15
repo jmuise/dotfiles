@@ -1,0 +1,66 @@
+---
+# Installs wsl2-ssh-agent (https://github.com/mame/wsl2-ssh-agent): a single
+# Linux binary that serves a Unix socket in WSL and relays it, through a
+# powershell.exe child, to the Windows OpenSSH agent's named pipe. With it,
+# keys loaded on the Windows side (ssh-add.exe, or any agent speaking on the
+# openssh-ssh-agent pipe) are usable from WSL -- and, because VS Code's Dev
+# Containers extension forwards whatever SSH_AUTH_SOCK the WSL environment
+# has, from every devcontainer too. No private key is copied anywhere.
+#
+# Chosen over npiperelay.exe + socat because it needs nothing installed on the
+# Windows side and no apt package: one pinned, checksum-verified binary.
+#
+# This task only installs the binary. Starting it is shell/exports.sh's job
+# (it evals `wsl2-ssh-agent` on interactive shell startup, which is
+# idempotent: an already-running relay just reprints its SSH_AUTH_SOCK).
+#
+# Gated on WSL interop: the relay execs powershell.exe, which is impossible
+# without the WSLInterop binfmt registration, so there's nothing to gain from
+# installing it on a box where interop is off. The same gate keeps it out of
+# devcontainers on a WSL-backed Docker host, which report the WSL kernel (so
+# wsl_is_wsl is true there) but have no binfmt_misc mount -- inside a
+# container the agent arrives forwarded, not relayed.
+#
+# get_url with `checksum` is idempotent: an existing binary whose sha256
+# already matches is left alone, and a version bump in defaults/main.yml
+# (new checksum) replaces it. A mismatching download fails the task rather
+# than installing an unverified binary.
+
+- name: Report when the SSH agent bridge is skipped (WSL interop unavailable)
+  ansible.builtin.debug:
+    msg: >-
+      WSL interop (binfmt_misc WSLInterop) is not available - skipping the
+      wsl2-ssh-agent install, since it relays through powershell.exe.
+  when: not (wsl_interop_available | bool)
+
+- name: Install wsl2-ssh-agent (pinned release, checksum-verified)
+  when: wsl_interop_available | bool
+  block:
+    - name: Pick the wsl2-ssh-agent release asset for this architecture
+      ansible.builtin.set_fact:
+        _wsl_ssh_agent_asset: >-
+          {{ wsl_ssh_agent_assets[ansible_facts['architecture']] | default(none) }}
+
+    - name: Report when this architecture has no wsl2-ssh-agent release asset
+      ansible.builtin.debug:
+        msg: >-
+          No wsl2-ssh-agent release asset for architecture
+          {{ ansible_facts['architecture'] }} - skipping.
+      when: _wsl_ssh_agent_asset is none
+
+    - name: Ensure ~/.local/bin exists
+      ansible.builtin.file:
+        path: "{{ wsl_ssh_agent_bin_dir }}"
+        state: directory
+        mode: "0755"
+      when: _wsl_ssh_agent_asset is not none
+
+    - name: Download wsl2-ssh-agent into ~/.local/bin
+      ansible.builtin.get_url:
+        url: >-
+          https://github.com/mame/wsl2-ssh-agent/releases/download/v{{
+          wsl_ssh_agent_version }}/{{ _wsl_ssh_agent_asset.name }}
+        dest: "{{ wsl_ssh_agent_bin_dir }}/wsl2-ssh-agent"
+        checksum: "sha256:{{ _wsl_ssh_agent_asset.sha256 }}"
+        mode: "0755"
+      when: _wsl_ssh_agent_asset is not none
