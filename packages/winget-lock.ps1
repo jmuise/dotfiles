@@ -11,8 +11,8 @@ $wingetTxt = "$DOTFILES\packages\winget.txt"
 $lockPath = "$DOTFILES\packages\winget.lock.json"
 
 $ids = Get-Content $wingetTxt |
-  ForEach-Object { $_.Trim() } |
-  Where-Object { $_ -and $_ -notmatch '^#' }
+  ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } |
+  Where-Object { $_ }
 
 # winget export's JSON is far more reliable than parsing `winget list`'s
 # table output, which wraps/shifts columns depending on console width and
