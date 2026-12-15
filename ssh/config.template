@@ -10,10 +10,17 @@ IgnoreUnknown UseKeychain
 
 # ── defaults ──────────────────────────────────────────────────────────────────
 Host *
-    # Reuse connections to the same host
+    # Reuse connections to the same host. Unix-only: Windows OpenSSH has no
+    # Unix-socket connection sharing and fails every connection with
+    # "getsockname failed: Not a socket", so install.py drops everything
+    # between these two markers when rendering on Windows. On other systems
+    # it creates ~/.ssh/sockets (0700); without that directory ssh can't bind
+    # the control socket and exits 255.
+    # >>> unix-only
     ControlMaster   auto
     ControlPath     ~/.ssh/sockets/%r@%h:%p
     ControlPersist  10m
+    # <<< unix-only
 
     # Keep connections alive
     ServerAliveInterval 60

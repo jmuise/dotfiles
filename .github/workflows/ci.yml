@@ -72,6 +72,9 @@ jobs:
       - name: python3 tests/test_install_sh_python3.py (install.sh python3 bootstrap in devcontainers)
         run: python3 tests/test_install_sh_python3.py -v
 
+      - name: python3 tests/test_ssh_config_render.py (no ControlMaster on Windows, ~/.ssh/sockets elsewhere)
+        run: python3 tests/test_ssh_config_render.py -v
+
       - name: bash -n on every tracked shell script
         run: |
           set -uo pipefail
