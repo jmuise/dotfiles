@@ -77,11 +77,7 @@ if command -v rg &>/dev/null; then
 fi
 
 # ── platform shims ────────────────────────────────────────────────────────────
-# macOS clipboard
-if command -v pbcopy &>/dev/null; then
-  alias copy='pbcopy'
-  alias paste='pbpaste'
-elif command -v xclip &>/dev/null; then
+if command -v xclip &>/dev/null; then
   alias copy='xclip -selection clipboard'
   alias paste='xclip -selection clipboard -o'
 elif command -v wl-copy &>/dev/null; then

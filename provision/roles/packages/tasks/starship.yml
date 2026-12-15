@@ -2,7 +2,7 @@
 # Retires the binary-install portion of legacy/provision_legacy.py's
 # "starship" section (#41). The config symlink itself stays in
 # install.py/dotfiles linking -- out of scope for this role. Debian-family
-# only -- macOS gets starship from the Brewfile (see tasks/homebrew.yml).
+# only.
 #
 # Upstream is unpinned here deliberately -- mirrors legacy behaviour exactly
 # ("move, don't improve"): the official installer always fetches whatever it

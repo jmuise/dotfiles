@@ -3,7 +3,7 @@
 # PreToolUse guards (claude/hooks/block-pr-merge.sh, block-ai-attribution.sh,
 # require-devcontainer.sh) parse their JSON input with jq and are fail-closed:
 # with no jq every Bash/Edit/Write call is blocked. jq is only in the *host*
-# package lists (packages/apt.txt, Brewfile, scoop, winget), and install.py runs
+# package lists (packages/apt.txt, scoop, winget), and install.py runs
 # in devcontainers without sudo, so stock images lacking jq need this.
 #
 # No-op if jq is already on PATH (or already sitting in ~/.local/bin).

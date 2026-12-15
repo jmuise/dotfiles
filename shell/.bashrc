@@ -28,13 +28,6 @@ elif [[ -f /etc/bash_completion ]]; then
   source /etc/bash_completion
 fi
 
-# Homebrew completions (macOS)
-if command -v brew &>/dev/null && [[ -d "$(brew --prefix)/etc/bash_completion.d" ]]; then
-  for f in "$(brew --prefix)/etc/bash_completion.d"/*; do
-    source "$f"
-  done
-fi
-
 # fzf key bindings
 [[ -f ~/.fzf.bash ]] && source ~/.fzf.bash
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ensure-gcm.sh - ensures a git credential.helper is active on Linux (native,
 # WSL as a fallback, and devcontainers), since unlike Windows (bundled with
-# Git for Windows) and macOS (Brewfile cask), there's no Linux package for
+# Git for Windows), there's no Linux package for
 # git-credential-manager. This matters structurally, not just for git's own
 # auth: secrets/README.md's synthetic-host token store depends on some
 # credential.helper being active everywhere install.sh runs.

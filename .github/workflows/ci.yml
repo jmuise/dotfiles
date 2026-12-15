@@ -137,7 +137,7 @@ jobs:
   # Lint gate, scoped to the operational core: the installer entrypoints, the
   # git-hook machinery, the tools/ scripts, and the Claude hook scripts.
   # severity=warning so style-only info notes do not gate merges. The rc
-  # fragments under shell/ and the platform helpers under git/, wsl/, macos/
+  # fragments under shell/ and the platform helpers under git/, wsl/
   # and secrets/ are deliberately out of scope here (see PR description).
   shellcheck:
     name: shellcheck

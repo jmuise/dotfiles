@@ -4,8 +4,8 @@ galaxy_info:
   namespace: dotfiles
   author: dotfiles maintainers
   description: >-
-    Install OS packages from the repo's existing manifests (packages/apt.txt,
-    packages/Brewfile) plus profile-gated AI CLIs.
+    Install OS packages from the repo's existing manifests (packages/apt.txt)
+    plus profile-gated AI CLIs.
   license: MIT
   min_ansible_version: "2.15"
   platforms:
@@ -13,12 +13,10 @@ galaxy_info:
       versions: [all]
     - name: Debian
       versions: [all]
-    - name: MacOSX
-      versions: [all]
     - name: Windows
       versions: [all]
 
-# community.general provides the homebrew* modules (macOS) and the npm
+# community.general provides the npm
 # module (AI CLIs, devcontainer CLI). ansible.windows / community.windows
 # provide win_command and win_scoop/win_scoop_bucket (Windows branch, #41).
 # All three ship with the `ansible` package (pipx install --include-deps

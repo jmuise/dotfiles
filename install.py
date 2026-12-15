@@ -21,7 +21,7 @@ Scope, deliberately narrow:
 
 Everything else this repo used to do from install.py that is *not* one of
 the above -- package/binary installs, CLI installs, credential-store writes,
-credential-forwarding checks, macOS defaults -- has moved to
+credential-forwarding checks -- has moved to
 legacy/provision_legacy.py, invoked once near the end of this script. See
 that module's docstring for why it exists and when each chunk it carries is
 expected to go away.
@@ -228,7 +228,6 @@ def is_devcontainer():
         os.environ.get("DEVCONTAINER"), Path("/.dockerenv").exists(),
     ])
 
-is_macos   = sys.platform == "darwin"
 is_linux   = sys.platform.startswith("linux")
 is_windows = sys.platform == "win32"
 
@@ -236,7 +235,6 @@ if DRY_RUN: warn("DRY RUN — no changes will be made")
 
 log(f"Dotfiles dir: {DOTFILES}")
 if is_devcontainer(): log("Context: devcontainer")
-if is_macos:          log("Context: macOS")
 if is_linux:          log("Context: Linux")
 if is_windows:        log("Context: Windows")
 
@@ -725,9 +723,7 @@ if not DRY_RUN and not is_windows:
 # ── VS Code ───────────────────────────────────────────────────────────────────
 if not is_devcontainer():
     log("VS Code...")
-    if is_macos:
-        vscode_dir = HOME / "Library" / "Application Support" / "Code" / "User"
-    elif is_windows:
+    if is_windows:
         vscode_dir = Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) / "Code" / "User"
     else:
         vscode_dir = HOME / ".config" / "Code" / "User"
@@ -1031,7 +1027,7 @@ apply_gated_links(AI_ENABLED, [
 
 # ── legacy machine-state provisioning ─────────────────────────────────────────
 # Everything that is package/CLI installs, credential-store seeding,
-# credential-forwarding checks, or macOS defaults -- i.e. not linking -- lives
+# or credential-forwarding checks -- i.e. not linking -- lives
 # in legacy/provision_legacy.py now, invoked here as a single step AFTER all
 # of the above linking. See that module's docstring for the full inventory
 # and which Phase 3 (#41-#45) issue is expected to retire each chunk. This

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# install.sh — dotfiles installer for macOS, Linux, and devcontainers
+# install.sh — dotfiles installer for Linux, WSL, and devcontainers
 #
 # Usage:
 #   ./install.sh           — full install

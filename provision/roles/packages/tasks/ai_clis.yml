@@ -4,7 +4,7 @@
 # profile=bare this file never runs, which is the whole point of the nesting:
 # bare ⊂ inline ⊂ agentic.
 #
-# Mirrors four CLIs legacy/provision_legacy.py installs on Linux/macOS:
+# Mirrors four CLIs legacy/provision_legacy.py installs on Linux:
 #   claude   -> official tarball installer (self-updating, unpinned upstream)
 #   copilot  -> npm global @github/copilot, version-pinned
 #   kilo     -> npm global @kilocode/cli, version-pinned (#41)
