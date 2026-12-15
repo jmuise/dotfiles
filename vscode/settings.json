@@ -140,6 +140,19 @@
   "claudeCode.preferredLocation": "panel",
   "python.analysis.typeCheckingMode": "strict",
   "dev.containers.mountWaylandSocket": false,
+  // Don't register VS Code's credential helper as `credsStore` in each
+  // container's ~/.docker/config.json (issue #96). The injected
+  // `dev-containers-<id>` helper exits 255 on list/get, which breaks
+  // `docker build`/`docker compose build` from inside a container (e.g. an ops
+  // toolbox deploying to DOCKER_HOST=ssh://...) with "error listing
+  // credentials". Registry auth inside containers then comes from the
+  // container's own `docker login`, not from the host -- and with no credsStore,
+  // that login is stored base64-encoded (not encrypted) in the container's
+  // ~/.docker/config.json, so prefer short-lived tokens there. Machine-scoped, and the
+  // Dev Containers extension runs on the Windows/UI side, so this file (linked
+  // as the Windows user settings) is where it's read. It never removes a
+  // credsStore that's already there, so existing containers need a rebuild.
+  "dev.containers.dockerCredentialHelper": false,
   "task.allowAutomaticTasks": "on",
 
   "diffEditor.hideUnchangedRegions.enabled": true,
