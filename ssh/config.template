@@ -4,10 +4,6 @@
 # never committed) for your own hosts — see ssh/config.local.example.
 # NEVER commit private keys or passwords.
 
-# UseKeychain is macOS-only; IgnoreUnknown makes non-macOS OpenSSH (Linux/WSL)
-# skip it silently instead of erroring, so this file works unmodified everywhere.
-IgnoreUnknown UseKeychain
-
 # ── defaults ──────────────────────────────────────────────────────────────────
 Host *
     # Reuse connections to the same host. Unix-only: Windows OpenSSH has no
@@ -29,9 +25,8 @@ Host *
     # Always use your default key
     IdentityFile ~/.ssh/id_ed25519
 
-    # Add keys to macOS keychain automatically
+    # Add keys to the agent automatically
     AddKeysToAgent yes
-    UseKeychain   yes
 
     # Harden ciphers
     Ciphers      chacha20-poly1305@openssh.com,aes256-gcm@openssh.com

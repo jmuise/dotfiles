@@ -10,7 +10,7 @@ everything:
 
 | Tool | Where its token lives | How shell init gets it |
 |------|------------------------|-------------------------|
-| `git` | Already handled - your OS credential store (Windows Credential Manager via Git Credential Manager, macOS Keychain, Linux libsecret), wired up by `git-credential-manager` itself. Nothing this repo needs to do. | N/A |
+| `git` | Already handled - your OS credential store (Windows Credential Manager via Git Credential Manager, Linux libsecret), wired up by `git-credential-manager` itself. Nothing this repo needs to do. | N/A |
 | `gh` | Already handled on the host/WSL - `gh auth login`'s own persisted session (OS keyring). A devcontainer has no such session of its own, so its token rides the same forwarding channel as below, under `dotfiles-gh.local`. | `gh auth token` in `shell/exports.sh` / `powershell/profile.ps1`, falling back to credential forwarding if that's empty |
 | `claude` (Claude Code) | The one real gap: `claude setup-token` prints a long-lived token but doesn't persist it anywhere. | Stored via `git-credential-manager` under a synthetic host (`dotfiles-secrets.local`), retrieved the same way `git credential fill` retrieves a real one |
 | `openrouter` (Claude Code via OpenRouter) | User-provided API key, stored in the OS credential store under `dotfiles-openrouter.local`. Takes precedence over the Claude Pro OAuth path. | `OPENROUTER_API_KEY` + routing vars exported in `shell/exports.sh` / `powershell/profile.ps1`; Kilo Code reads it natively via `{env:OPENROUTER_API_KEY}` in `kilo.jsonc` |
@@ -31,7 +31,6 @@ that's a structural dependency now, not an assumption:
 | Platform | Where GCM comes from |
 |----------|------------------------|
 | Windows (native) | Free - Git for Windows bundles it and registers it in the *system* gitconfig (`packages/winget.txt` already installs `Git.Git`) |
-| macOS | `packages/Brewfile`'s `cask "git-credential-manager"` - idiomatic, `brew upgrade --cask` handles updates |
 | WSL | Bridged to the Windows install - see [WSL](#wsl) below |
 | Native Linux / devcontainer | `git/ensure-gcm.sh`, run automatically by `install.sh` - see below |
 
@@ -70,7 +69,7 @@ instead, the same file `wsl/bridge-gcm.sh` uses.
 Run once per machine:
 
 ```bash
-./secrets/setup-claude-token.sh     # macOS / Linux / WSL / devcontainer
+./secrets/setup-claude-token.sh     # Linux / WSL / devcontainer
 ```
 ```powershell
 .\secrets\setup-claude-token.ps1    # native Windows
@@ -88,7 +87,7 @@ to network-probe it first, adding several real seconds to shell startup. The
 sentinel means that cost is never paid until you've actually run this script.
 
 ```bash
-./secrets/setup-openrouter-key.sh  # macOS / Linux / WSL / devcontainer
+./secrets/setup-openrouter-key.sh  # Linux / WSL / devcontainer
 ```
 ```powershell
 .\secrets\setup-openrouter-key.ps1 # native Windows

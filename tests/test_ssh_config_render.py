@@ -8,7 +8,7 @@ Two bugs, one root (connection sharing in ssh/config.template's `Host *`):
    Unix-socket connection sharing -- every ssh.exe connection failed with
    "getsockname failed: Not a socket". render_ssh_template() now drops the
    `# >>> unix-only` block on Windows.
-2. Linux/WSL/macOS: ControlPath points into ~/.ssh/sockets, which nothing
+2. Linux/WSL: ControlPath points into ~/.ssh/sockets, which nothing
    created, so every connection failed with "unix_listener: cannot bind ...
    No such file or directory" (exit 255). install.py now creates it 0700.
 

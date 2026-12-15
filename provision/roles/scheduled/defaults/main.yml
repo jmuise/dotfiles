@@ -2,8 +2,7 @@
 # ── Windows: winget weekly check + on-demand lock/apply via Ansible ────────
 # WRITTEN BUT UNVERIFIED -- see README.md's banner and tasks/windows.yml's
 # header for why. Gated by `ansible_facts['os_family'] == 'Windows'` in
-# tasks/main.yml, exactly like roles/packages' Homebrew branch is gated on
-# Darwin -- on every host this role has actually run against (WSL/Debian)
+# tasks/main.yml -- on every host this role has actually run against (WSL/Debian)
 # these tasks are always skipped.
 
 # Repo root as seen FROM the Windows host (i.e. the directory install.ps1

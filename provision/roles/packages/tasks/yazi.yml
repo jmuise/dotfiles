@@ -1,8 +1,7 @@
 ---
 # Retires the binary-install portion of legacy/provision_legacy.py's "yazi"
 # section (#41). The config symlink itself stays in install.py/dotfiles
-# linking -- out of scope for this role. Debian-family only -- macOS gets
-# yazi from the Brewfile (see tasks/homebrew.yml).
+# linking -- out of scope for this role. Debian-family only.
 #
 # Version is unpinned upstream (always the latest GitHub release), same as
 # legacy; only installed when absent -- the same gate legacy used. Note

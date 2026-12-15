@@ -3,7 +3,7 @@
 legacy/provision_legacy.py -- interim home for the parts of the old
 install.py that are machine-state provisioning, not dotfiles linking:
 package/binary/CLI installs, credential-store seeding, credential-forwarding
-checks, and macOS defaults.
+checks.
 
 Why this file exists (issue #39, part of epic #35)
 ----------------------------------------------------
@@ -23,7 +23,6 @@ Each section below is tagged with the Phase 3 issue expected to retire it:
                                         lazygit, yazi, Kilo/Copilot/
                                         devcontainer CLIs, rtk, and the
                                         devcontainer-extras package installs)
-    #42  provision/roles/macos      -- macOS defaults
     #44  provision/roles/secrets    -- credential-store seeding and
                                         credential-forwarding checks
 
@@ -37,7 +36,7 @@ Invoked once by install.py, as a subprocess, AFTER all of install.py's
 linking is done (see install.py's "legacy machine-state provisioning"
 section for why: this preserves the original script's ordering guarantee
 that a hard failure late in the old monolithic install.py -- e.g. `ensure-
-delta.sh` or `macos/defaults.sh` exiting non-zero -- stops the process
+delta.sh` exiting non-zero -- stops the process
 before its final "Done!" message, same as an uncaught CalledProcessError
 would have in the original single-process script). It is a leaf script
 (never imports install.py, never gets imported by it) so it can be run,
@@ -45,10 +44,7 @@ tested, or even deleted piecewise without touching install.py.
 
 `--dry-run` carries the exact same guarantee it did in the original
 install.py: every side-effecting call in this file is gated on `not
-DRY_RUN` (the sole pre-existing exception is `macos/defaults.sh`, which was
-NOT gated in the original install.py either -- see the macOS section below;
-that gap is inherited verbatim, not introduced here, per the #39 brief's
-"move, don't improve" instruction for this migration).
+DRY_RUN`.
 """
 
 import argparse
@@ -181,7 +177,6 @@ def is_devcontainer():
         os.environ.get("DEVCONTAINER"), Path("/.dockerenv").exists(),
     ])
 
-is_macos   = sys.platform == "darwin"
 is_linux   = sys.platform.startswith("linux")
 is_windows = sys.platform == "win32"
 
@@ -330,7 +325,7 @@ if is_linux and not shutil.which("yazi"):
 # ── Kilo Code CLI ──────────────────────────────────────────────────────────────
 # Retires with: #41 (Ansible role `packages`).
 # Installed alongside Claude Code wherever that tool is expected. The dependency
-# is npm (provided by node — in the Brewfile on macOS, in apt.txt on Linux, or
+# is npm (provided by node — in apt.txt on Linux, or
 # preinstalled in devcontainer base images). On Windows, Kilo is not installed
 # natively — powershell/profile.ps1 forwards `kilo` into the WSL distro, same
 # pattern as `claude`.
@@ -523,20 +518,5 @@ if is_devcontainer():
         else:
             warn("Credential forwarding not confirmed for OpenRouter key — new shells won't export OPENROUTER_API_KEY automatically. "
                  "See secrets/README.md.")
-
-# ── macOS system defaults ─────────────────────────────────────────────────────
-# Retires with: #42 (Ansible role `macos`).
-#
-# NOT gated on DRY_RUN in the original install.py either -- that gap is
-# inherited verbatim here, not introduced by this move. Flagged in this PR's
-# description as a pre-existing finding rather than silently fixed, per the
-# #39 brief's "move, don't improve" instruction: fixing it would be a
-# behaviour change riding along on a refactor, and it cannot be exercised
-# from this (non-macOS) verification environment regardless.
-if is_macos and not is_devcontainer():
-    defaults_sh = DOTFILES / "macos" / "defaults.sh"
-    if defaults_sh.exists():
-        log("macOS defaults...")
-        subprocess.run(["bash", str(defaults_sh)], check=True)
 
 sys.exit(0)

@@ -1,6 +1,6 @@
 # dotfiles
 
-Personal dev machine config for macOS, Linux, and Windows — built to work seamlessly inside **devcontainers**.
+Personal dev machine config for Linux (incl. WSL) and Windows — built to work seamlessly inside **devcontainers**.
 
 ## What's included
 
@@ -19,14 +19,13 @@ Personal dev machine config for macOS, Linux, and Windows — built to work seam
 | `tmux/` | `.tmux.conf` with vim-style nav and Catppuccin colours |
 | `ssh/` | `config.template` (rendered to `~/.ssh/config`, no keys) |
 | `secrets/` | One-time setup scripts that seed `CLAUDE_CODE_OAUTH_TOKEN` (and reuse `gh`'s own session for `GH_TOKEN`) via your OS credential store — see [secrets/README.md](secrets/README.md) |
-| `packages/` | `Brewfile`, `apt.txt`, `winget.txt` + a versioned lockfile/update-review workflow for winget |
-| `macos/` | Sensible `defaults write` settings |
+| `packages/` | `apt.txt`, `winget.txt` + a versioned lockfile/update-review workflow for winget |
 | `wsl/` | Provisions WSL Debian as the primary Windows shell (apt packages, gitconfig migration, `install.sh`) |
 | `windows-terminal/` | Points Windows Terminal's default profile at Debian WSL |
 
 ## Install
 
-### macOS / Linux
+### Linux / WSL
 
 ```bash
 git clone https://github.com/jmuise/dotfiles ~/dotfiles
@@ -60,9 +59,6 @@ to skip both and keep `install.ps1` Windows-native-only.
 ### Packages
 
 ```bash
-# macOS
-brew bundle --file=packages/Brewfile
-
 # Ubuntu/Debian
 xargs sudo apt-get install -y < packages/apt.txt
 
@@ -103,7 +99,7 @@ VS Code will automatically clone this repo and run `install.sh` inside every dev
 "dotfiles.installCommand": "~/dotfiles/install.sh"
 ```
 
-These are already set in `vscode/settings.json`. The install script detects the container context (`/.dockerenv`, `$REMOTE_CONTAINERS`, `$CODESPACES`) and skips host-only steps like VS Code settings and macOS defaults. If the base image has no `python3` (e.g. `mcr.microsoft.com/devcontainers/base:bookworm`), `install.sh` first installs the distro package with `apt-get` — only in a container, and only as root or via passwordless `sudo -n`; otherwise it stops with a `python3 not found` error and a remedy. The installer then attempts to install starship, the Claude Code CLI, the Kilo Code CLI, the GitHub Copilot CLI, `gh`, and `delta` (via `apt-get`) for whichever of those are missing from the base image.
+These are already set in `vscode/settings.json`. The install script detects the container context (`/.dockerenv`, `$REMOTE_CONTAINERS`, `$CODESPACES`) and skips host-only steps like VS Code settings. If the base image has no `python3` (e.g. `mcr.microsoft.com/devcontainers/base:bookworm`), `install.sh` first installs the distro package with `apt-get` — only in a container, and only as root or via passwordless `sudo -n`; otherwise it stops with a `python3 not found` error and a remedy. The installer then attempts to install starship, the Claude Code CLI, the Kilo Code CLI, the GitHub Copilot CLI, `gh`, and `delta` (via `apt-get`) for whichever of those are missing from the base image.
 
 Git identity comes along for free too: VS Code's Dev Containers "copy git config" feature copies your host `~/.gitconfig` into every container automatically, and since it's a single rendered file (see [Machine-specific config](#machine-specific-config)) rather than one that `include`s another, there's nothing project-specific to configure — no per-project bind mount needed. (Copy-git-config does *not* follow `include.path` — [microsoft/vscode-remote-release#9469](https://github.com/microsoft/vscode-remote-release/issues/9469) — which is what a split file would require.)
 
@@ -553,7 +549,7 @@ GitHub Copilot CLI needs nothing at all — it picks up the `GH_TOKEN` that
 machine:
 
 ```bash
-./secrets/setup-claude-token.sh     # macOS / Linux / WSL / devcontainer
+./secrets/setup-claude-token.sh     # Linux / WSL / devcontainer
 ```
 ```powershell
 .\secrets\setup-claude-token.ps1    # native Windows
@@ -775,7 +771,6 @@ dotfiles/
 │   ├── setup-claude-token.sh    ← one-time: stores Claude's token via GCM
 │   └── setup-claude-token.ps1   ← same, native Windows
 ├── packages/
-│   ├── Brewfile
 │   ├── apt.txt
 │   ├── winget.txt
 │   ├── winget.lock.json         ← pinned installed versions
@@ -791,8 +786,6 @@ dotfiles/
 │   └── .wslconfig.local.example           ← stub copied to ~/.wslconfig.local on first run
 ├── windows-terminal/
 │   └── configure.ps1   ← points Windows Terminal's default profile at Debian WSL
-└── macos/
-    └── defaults.sh
 ```
 
 ## Security
