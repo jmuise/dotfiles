@@ -20,8 +20,8 @@ somewhere.
 Each section below is tagged with the Phase 3 issue expected to retire it:
 
     #41  provision/roles/packages   -- binary/CLI installs (starship, neovim,
-                                        lazygit, yazi, Kilo/Copilot/
-                                        devcontainer CLIs, rtk, and the
+                                        lazygit, yazi, devcontainer
+                                        CLI, rtk, and the
                                         devcontainer-extras package installs)
     #42  provision/roles/macos      -- macOS defaults
     #44  provision/roles/secrets    -- credential-store seeding and
@@ -76,18 +76,8 @@ DOTFILES = Path(__file__).parent.parent.resolve()
 HOME = Path.home()
 
 # Pinned deliberately (supply-chain hygiene — do not switch to an unpinned or
-# caret/range install). Bump by checking `npm view @kilocode/cli version` and
-# updating this constant (used at both @kilocode/cli install call sites below,
-# and mentioned in README.md).
-KILO_CLI_VERSION = "7.4.22"
-
-# Same rationale as KILO_CLI_VERSION above. Bump by checking
-# `npm view @github/copilot version` and updating this constant (used at both
-# @github/copilot install call sites below, and mentioned in README.md).
-COPILOT_CLI_VERSION = "1.0.80"
-
-# Same rationale as KILO_CLI_VERSION above. Bump by checking
-# `npm view @devcontainers/cli version` and updating this constant.
+# caret/range install). Bump by checking `npm view @devcontainers/cli version`
+# and updating this constant.
 DEVCONTAINERS_CLI_VERSION = "0.89.0"
 
 # rtk (Rust Token Killer) — installed from the project's own release script.
@@ -327,57 +317,9 @@ if is_linux and not shutil.which("yazi"):
         except Exception as _e:
             warn(f"yazi install skipped: {_e}")
 
-# ── Kilo Code CLI ──────────────────────────────────────────────────────────────
-# Retires with: #41 (Ansible role `packages`).
-# Installed alongside Claude Code wherever that tool is expected. The dependency
-# is npm (provided by node — in the Brewfile on macOS, in apt.txt on Linux, or
-# preinstalled in devcontainer base images). On Windows, Kilo is not installed
-# natively — powershell/profile.ps1 forwards `kilo` into the WSL distro, same
-# pattern as `claude`.
-log("Kilo Code CLI...")
-if not is_windows and not shutil.which("kilo"):
-    if DRY_RUN:
-        print(f"  would install kilo via: npm install -g @kilocode/cli@{KILO_CLI_VERSION}")
-    else:
-        _npm = shutil.which("npm")
-        if _npm:
-            log("Installing Kilo Code...")
-            _r = subprocess.run([_npm, "install", "-g", f"@kilocode/cli@{KILO_CLI_VERSION}"],
-                                capture_output=True, text=True, timeout=120)
-            if _r.returncode == 0:
-                success("kilo installed")
-            else:
-                warn(f"kilo install skipped (npm error): {(_r.stderr or '').strip()[:200]}")
-        else:
-            warn(f"npm not found — skipping kilo install. Run: npm install -g @kilocode/cli@{KILO_CLI_VERSION}")
-
-# ── GitHub Copilot CLI ───────────────────────────────────────────────────────────
-# Retires with: #41 (Ansible role `packages`).
-# Same npm-global pattern as Kilo above. Authenticates automatically from the
-# GH_TOKEN already exported by shell/exports.sh (Copilot CLI checks
-# COPILOT_GITHUB_TOKEN, then GH_TOKEN, then GITHUB_TOKEN) — no separate secrets
-# plumbing needed. On Windows, not installed natively — powershell/profile.ps1
-# forwards `copilot` into the WSL distro, same pattern as `claude`/`kilo`.
-log("GitHub Copilot CLI...")
-if not is_windows and not shutil.which("copilot"):
-    if DRY_RUN:
-        print(f"  would install copilot via: npm install -g @github/copilot@{COPILOT_CLI_VERSION}")
-    else:
-        _npm = shutil.which("npm")
-        if _npm:
-            log("Installing GitHub Copilot CLI...")
-            _r = subprocess.run([_npm, "install", "-g", f"@github/copilot@{COPILOT_CLI_VERSION}"],
-                                capture_output=True, text=True, timeout=120)
-            if _r.returncode == 0:
-                success("copilot installed")
-            else:
-                warn(f"copilot install skipped (npm error): {(_r.stderr or '').strip()[:200]}")
-        else:
-            warn(f"npm not found — skipping copilot install. Run: npm install -g @github/copilot@{COPILOT_CLI_VERSION}")
-
 # ── devcontainer CLI ─────────────────────────────────────────────────────────
 # Retires with: #41 (Ansible role `packages`).
-# Same npm-global pattern as Kilo/Copilot above. Backs tools/start-project.sh
+# Installed via npm-global (npm is provided by node). Backs tools/start-project.sh
 # (the `sp` alias), which builds/starts a project's devcontainer from the
 # terminal the way VS Code's "Reopen in Container" does from its UI.
 log("devcontainer CLI...")
@@ -439,16 +381,6 @@ if is_devcontainer():
         log("Installing Claude Code in container...")
         if subprocess.run("curl -fsSL https://claude.ai/install.sh | bash", shell=True).returncode != 0:
             warn("Claude Code install skipped (no curl or offline)")
-
-    if not shutil.which("kilo") and not DRY_RUN:
-        log("Installing Kilo Code in container...")
-        if subprocess.run(f"npm install -g @kilocode/cli@{KILO_CLI_VERSION}", shell=True).returncode != 0:
-            warn("Kilo Code install skipped (no npm or offline)")
-
-    if not shutil.which("copilot") and not DRY_RUN:
-        log("Installing GitHub Copilot CLI in container...")
-        if subprocess.run(f"npm install -g @github/copilot@{COPILOT_CLI_VERSION}", shell=True).returncode != 0:
-            warn("GitHub Copilot CLI install skipped (no npm or offline)")
 
     if not shutil.which("gh") and not DRY_RUN:
         log("Installing gh in container...")

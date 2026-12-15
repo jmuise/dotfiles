@@ -6,8 +6,7 @@ install.ps1; not meant to be run directly.
 
 Scope, deliberately narrow:
   * Pure symlinking of this repo's tracked config files into $HOME.
-  * Profile-gated linking of the AI config directories (~/.claude,
-    ~/.config/kilo, ~/.copilot) -- see resolve_ai_gate() below and
+  * Profile-gated linking of the AI config directory (~/.claude) -- see resolve_ai_gate() below and
     profile/README.md for the contract.
   * The install receipt (~/.local/state/dotfiles/install-root), preserved
     here rather than deleted, because hooks/_dispatch.sh's #54 security fix
@@ -34,7 +33,6 @@ Usage (via wrappers):
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -101,8 +99,7 @@ def unlink_gated(dst: Path) -> None:
     """Remove dst iff it is a symlink pointing INTO this checkout.
 
     Used when a profile switch narrows and a previously-linked AI config
-    path (~/.claude, ~/.config/kilo, ~/.copilot, or something under one of
-    them) needs to come back out. Deliberately conservative in both
+    path (~/.claude, or something under it) needs to come back out. Deliberately conservative in both
     directions required by #39: never touches a non-symlink (a user's own
     real file/directory there is left alone, same as link()'s backup-to-.bak
     behaviour would suggest, but here there is nothing to install in its
@@ -255,8 +252,7 @@ def resolve_ai_gate():
     which case ai_enabled is also None -- a genuine third state, not False --
     meaning nothing AI-related is linked or unlinked -- whatever is already on
     disk is left exactly as it is, since an error state gives no basis for
-    deciding what should be there. Every gated call site (apply_gated_links()
-    and the direct unlink_gated() call on copilot_settings_dst) must treat
+    deciding what should be there. Every gated call site (apply_gated_links()) must treat
     None as "leave alone", distinct from False's "actively unlink" -- collapsing
     the two by testing `if ai_enabled:` alone is exactly the bug this tri-state
     exists to prevent from coming back. The caller is responsible for making
@@ -267,15 +263,15 @@ def resolve_ai_gate():
         active = _profile_mod.resolve_profile()
     except _profile_mod.ProfileError as exc:
         error(f"Invalid dotfiles profile: {exc}")
-        error("Refusing to link OR unlink any AI configuration (~/.claude, "
-              "~/.config/kilo, ~/.copilot) until this is fixed -- leaving "
+        error("Refusing to link OR unlink any AI configuration (~/.claude) "
+              "until this is fixed -- leaving "
               "whatever is currently there untouched. Every other symlink in "
               "this run still applies normally.")
         return None, None
     # Only `agentic` links the full AI config directories today. `inline` is
     # deliberately kept conservative (originally #39, re-evaluated and kept
     # this way by #40's own brief and PR description): this repo's current
-    # ~/.claude / ~/.config/kilo / ~/.copilot layouts don't cleanly separate
+    # ~/.claude layout doesn't cleanly separate
     # "one-shot CLI" files from "agentic roster / skills / MCP / orchestrator"
     # files (CLAUDE.md mixes guardrail text -- no-AI-attribution,
     # devcontainer-first -- with orchestrator-steering text -- delegate to
@@ -291,7 +287,7 @@ def resolve_ai_gate():
 ACTIVE_PROFILE, AI_ENABLED = resolve_ai_gate()
 if ACTIVE_PROFILE is not None:
     log(f"AI profile: {ACTIVE_PROFILE} ({'linking' if AI_ENABLED else 'not linking'} "
-        "~/.claude, ~/.config/kilo, ~/.copilot)")
+        "~/.claude)")
 
 # ── git ───────────────────────────────────────────────────────────────────────
 # NOTE on scope: everything in this section stays here rather than moving to
@@ -624,7 +620,7 @@ else:
 # ── shell ─────────────────────────────────────────────────────────────────────
 # Only these files are sourced into a running shell's environment at startup, so
 # only a change here means an already-open shell is stale. Everything else this
-# script links (Claude/Kilo config, git config, VS Code settings, ...) is read
+# script links (Claude config, git config, VS Code settings, ...) is read
 # fresh by its own tool on every invocation and never needs a shell restart.
 log("Shell...")
 shell_changed = any([
@@ -672,7 +668,7 @@ link(DOTFILES / "lazygit" / "config.yml", HOME / ".config" / "lazygit" / "config
 log("yazi...")
 link(DOTFILES / "yazi", HOME / ".config" / "yazi")
 
-# Kilo Code CLI, GitHub Copilot CLI, devcontainer CLI and rtk installs (all
+# devcontainer CLI and rtk installs (all
 # npm-global or standalone-binary installs, no linking of their own) moved to
 # legacy/provision_legacy.py -- Phase 3 packages, #41.
 
@@ -766,268 +762,55 @@ apply_gated_links(AI_ENABLED, [
     (DOTFILES / "claude" / "rtk-awareness.md",       claude_dir / "rtk-awareness.md"),
 ])
 
-# ── Kilo Code ───────────────────────────────────────────────────────────────────
-# Same schema, same structure as the ~/.config/kilo/ directory Kilo itself
-# creates — config files are symlinked from the repo just like the claude/
-# entries above. The global instructions file is shared from claude/CLAUDE.md
-# (one source of truth — the content is tool-agnostic, so both Claude Code
-# reading CLAUDE.md and Kilo reading AGENTS.md see the same rules).
-log("Kilo Code global config...")
-kilo_config_dir = HOME / ".config" / "kilo"
-apply_gated_links(AI_ENABLED, [
-    (DOTFILES / "claude" / "CLAUDE.md",              kilo_config_dir / "AGENTS.md"),
-    (DOTFILES / "kilo" / "kilo.jsonc",               kilo_config_dir / "kilo.jsonc"),
-    (DOTFILES / "kilo" / "tui.jsonc",                kilo_config_dir / "tui.jsonc"),
-    # Agents must land directly under ~/.config/kilo/agents, NOT nested inside a
-    # linked ~/.config/kilo/.kilo/ directory: Kilo (an opencode fork) discovers
-    # agents by globbing `{agent,agents}/**/*.md` *inside* each config directory
-    # it already knows about, and ~/.config/kilo/ is that directory -- a file at
-    # `.kilo/agents/number-one.md` relative to it has ".kilo" as its first path
-    # segment, which the glob never matches. Confirmed empirically: linking the
-    # whole .kilo/ directory (the old wiring) left `kilo agent list` never
-    # mentioning number-one at all, no error, no warning.
-    (DOTFILES / "kilo" / ".kilo" / "agents",         kilo_config_dir / "agents"),
-    # Plugin directory must be a real symlink, not just a config-file reference:
-    # kilo.jsonc's `plugin` array resolves relative paths against the *literal*
-    # path of the config file (this symlink target's parent), not its realpath,
-    # so without this the require-devcontainer plugin would silently fail to load
-    # -- confirmed empirically, no error, no log line, the hook just never fires.
-    (DOTFILES / "kilo" / "plugin",                   kilo_config_dir / "plugin"),
-])
-# `commands/` holds only a `.gitkeep` today (no real command files), so it is
-# deliberately NOT linked here yet -- Kilo's command glob also wants a
-# top-level `commands/` (confirmed: `{command,commands}/**/*.md`), so wire it
-# the same way as agents/ above once it actually holds content worth serving.
+# ── Stale Kilo / Copilot CLI link cleanup (one-time) ──────────────────────────
+# Kilo and the GitHub Copilot CLI are no longer supported; this repo's kilo/
+# and copilot/ directories are gone. Machines that ran an older install.py
+# still have symlinks under ~/.config/kilo and ~/.copilot pointing into them.
+# REMOVABLE once every existing machine has run this once.
 #
-# The pre-fix wiring above also symlinked kilo/.kilo/ wholesale, which is why
-# ~/.config/kilo/.kilo may still exist as a leftover from before this fix;
-# clean up only that exact stale symlink, never anything else that might be
-# sitting at that path. Runs regardless of AI_ENABLED -- it only ever REMOVES
-# one specific known-stale link, the same safety rule apply_gated_links'
-# unlink_gated() enforces elsewhere in this file.
-_stale_dot_kilo_link = kilo_config_dir / ".kilo"
-if _stale_dot_kilo_link.is_symlink() and _stale_dot_kilo_link.readlink() == DOTFILES / "kilo" / ".kilo":
-    if DRY_RUN:
-        print(f"  remove stale link: {_stale_dot_kilo_link} -> {DOTFILES / 'kilo' / '.kilo'}")
-    else:
-        _stale_dot_kilo_link.unlink()
-        success(f"removed stale link {_stale_dot_kilo_link}")
-
-# ── GitHub Copilot CLI ───────────────────────────────────────────────────────────
-# Same one-source-of-truth pattern as Kilo above — Copilot CLI reads global
-# instructions from ~/.copilot/copilot-instructions.md, symlinked straight from
-# claude/CLAUDE.md rather than duplicated. Skills are shared the same way, from
-# claude/skills; everything genuinely Copilot-specific (the devcontainer hook
-# shim, its wiring, and the agent roster in Copilot's own schema) lives in
-# copilot/.
-log("GitHub Copilot CLI global config...")
-copilot_dir = HOME / ".copilot"
-
-def strip_jsonc_line_comments(text: str) -> str:
-    """Drop whole-line `//` comments so json can parse copilot/settings.json.
-
-    copilot/settings.json is JSONC: the Copilot CLI accepts `//` comments, and a
-    `"//"` string key (the other obvious way to annotate JSON) is REJECTED by it,
-    so those comments have to stay comments. Every comment in that file is a whole
-    line by convention, which is what makes this one-liner sufficient -- a trailing
-    `//` after a value would defeat it, which is exactly why the convention exists
-    and why check_copilot_settings_parse() below says so when it fails.
-    """
-    return "\n".join(
-        ln for ln in text.splitlines() if not ln.lstrip().startswith("//")
-    )
-
-
-def check_copilot_settings_parse(src: Path) -> bool:
-    """Parse copilot/settings.json on EVERY run and shout if it does not parse.
-
-    AN UNPARSEABLE settings.json DISABLES THE DEVCONTAINER GUARD SILENTLY. That is
-    observed, not inferred: with one syntax error injected into
-    ~/.copilot/settings.json the CLI emitted no warning and no error, the
-    preToolUse hook never ran, and a write landed in a guarded repo. An unknown
-    top-level KEY does warn ("Ignoring unknown top-level key(s)") and trailing
-    commas are tolerated -- it is specifically the parse failure that says nothing.
-    The file is hand-maintained JSONC with ~80 comment lines, so a broken edit is
-    an ordinary accident rather than an exotic one, and its only symptom is a
-    session that is quietly unguarded.
-
-    So this runs unconditionally, and not only inside the detached-file branch
-    below where a parse error was previously swallowed by an `except ValueError`.
-    It is read-only and therefore --dry-run safe, and it catches every exception it
-    can rather than propagating one: install.py aborting on an unrelated
-    filesystem error would be a worse outcome than the report it is trying to make.
-    It returns False rather than raising, and the caller then declines to install
-    the symlink -- leaving whatever is already live in place instead of replacing
-    it with something known-broken.
-    """
-    try:
-        raw = src.read_text(encoding="utf-8")
-    except OSError as exc:
-        error(f"Could not read {src}: {exc}")
-        error("  The Copilot devcontainer guard's wiring could not be checked or installed.")
-        return False
-
-    def _reject_json_constant(name: str) -> float:
-        """Reject NaN/Infinity/-Infinity, which Python accepts and the CLI does not.
-
-        Those three bare tokens are a Python `json` EXTENSION; they are not in the
-        JSON grammar and the Copilot CLI's parser refuses them. Accepting one here
-        is a fail-OPEN in the one direction that matters: this check would pass,
-        install.py would link the file, and the CLI would then fail to parse it --
-        silently, exactly as the docstring above describes -- leaving the
-        devcontainer guard OFF for every session with nothing to say why. Raising
-        ValueError routes it into the same branch as any other syntax error.
-        """
-        raise ValueError(
-            f"{name} is a Python json extension, not JSON --"
-            " the Copilot CLI rejects it and would then run no hooks at all"
-        )
-
-    try:
-        parsed = json.loads(
-            strip_jsonc_line_comments(raw), parse_constant=_reject_json_constant
-        )
-    except ValueError as exc:
-        error(f"{src} IS NOT VALID JSON(C): {exc}")
-        error("  This is not cosmetic. The Copilot CLI does not report a settings file it")
-        error("  cannot parse -- no warning, no error -- it simply runs no hooks, so the")
-        error("  devcontainer guard would be silently OFF for every session.")
-        error("  Refusing to install it. Fix the syntax and re-run this script.")
-        error("  (This check is deliberately STRICTER than the CLI in two known ways, so")
-        error("   not everything it rejects is something the CLI would have choked on:")
-        error("   comments must be WHOLE-LINE `//` only, and a `//` after a value on the")
-        error("   same line fails here; and a TRAILING COMMA fails here even though the")
-        error("   CLI tolerates one. It is deliberately never more LENIENT than the CLI --")
-        error("   NaN and Infinity are refused here precisely because the CLI refuses")
-        error("   them, and letting them through would install a file the CLI cannot read.)")
-        return False
-    except Exception as exc:                     # never abort the whole install
-        error(f"Unexpected failure while checking {src}: {exc!r}")
-        error("  Refusing to install it. Inspect it by hand and re-run this script.")
-        return False
-
-    if not isinstance(parsed, dict):
-        error(f"{src} parsed as {type(parsed).__name__}, not a JSON object.")
-        error("  Refusing to install it -- the CLI expects a top-level object.")
-        return False
-
-    # Not a parse failure, so not fatal, but the same silent-fail-open family: a
-    # settings file that parses cleanly yet has lost its hook block leaves the
-    # session unguarded just as thoroughly, and just as quietly.
-    hooks = parsed.get("hooks")
-    pre = hooks.get("preToolUse") if isinstance(hooks, dict) else None
-    if not (isinstance(pre, list) and pre):
-        warn(f"{src} parses, but carries no hooks.preToolUse entry — the devcontainer"
-             " guard will NOT fire under Copilot. Installing it anyway; restore the hook"
-             " block if that was not deliberate.")
-    return True
-
-
-def report_detached_copilot_settings(src: Path, dst: Path) -> None:
-    """Warn when ~/.copilot/settings.json has stopped being our symlink.
-
-    THE SYMLINK IS NOT DURABLE. Copilot writes settings atomically -- temp file
-    plus rename -- so saving settings REPLACES the symlink with a regular file
-    rather than writing through it. Observed twice against an isolated
-    COPILOT_HOME, triggered by entirely ordinary actions: `copilot skill add`,
-    `copilot plugin install`, `/memory on|off`, `/settings ...`.
-
-    Nothing leaks into the repo when that happens -- the CLI writes its own file,
-    not ours. The damage is quieter: from that moment copilot/settings.json is no
-    longer the source of truth for the live config, so any edit to the guard's
-    matcher, timeout or hook path sits there doing nothing until install.py runs
-    again, with no error and no log line. That is the same silent-fail-open shape
-    the guard exists to prevent, so it gets a loud warning rather than a quiet
-    re-link. The rewrite also strips every `//` comment and normalizes the hook
-    schema; the hook block itself survived and kept firing in both observations.
-
-    Read-only and DRY_RUN-safe: this only looks and reports. The re-link is
-    link()'s job on the very next line, and link() moves the detached file to
-    .bak first, so nothing the CLI wrote is destroyed without a copy. It is still
-    named here key by key, because a .bak nobody is told about is not a backup.
-    """
-    if dst.is_symlink():
-        if dst.readlink() == src:
-            return                               # healthy
-        warn(f"{dst} is a symlink to {dst.readlink()}, not to {src} — re-linking.")
+# Deliberately narrow: only a direct child of those two directories that is
+# itself a symlink (os.path.islink -- never a real file or directory) whose
+# RAW os.readlink target lies inside <this repo>/kilo/ or <this repo>/copilot/
+# is removed. Nothing is followed or resolved (a link pointing elsewhere --
+# including at claude/ -- is left alone, as is anything a user put there), and
+# if either directory is itself a symlink it is not entered. Honours --dry-run
+# and the invalid-profile "leave AI configuration alone" state (AI_ENABLED is
+# None); otherwise it runs for every valid profile, since it only ever removes.
+def prune_stale_kilo_copilot_links() -> None:
+    if AI_ENABLED is None:
         return
-    if not dst.exists():
-        return                                   # first install; link() creates it
+    removed_roots = [os.path.normpath(str(DOTFILES / "kilo")),
+                     os.path.normpath(str(DOTFILES / "copilot"))]
+    for d in (HOME / ".config" / "kilo", HOME / ".copilot"):
+        if os.path.islink(d) or not os.path.isdir(d):
+            continue
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for name in names:
+            entry = os.path.join(d, name)
+            if not os.path.islink(entry):
+                continue
+            try:
+                raw = os.readlink(entry)
+            except OSError:
+                continue
+            target = os.path.normpath(os.path.join(d, raw))  # lexical only
+            if not any(target == r or target.startswith(r + os.sep) for r in removed_roots):
+                continue
+            if DRY_RUN:
+                print(f"  remove stale link: {entry} -> {raw}")
+                continue
+            try:
+                os.unlink(entry)
+            except OSError as exc:
+                warn(f"Could not remove stale link {entry}: {exc}")
+                continue
+            success(f"removed stale link {entry}")
 
-    warn(f"{dst} is a REGULAR FILE, not a symlink to {src}.")
-    warn("  The Copilot CLI rewrote it (a skill/plugin install, /memory or /settings all"
-         " do this), which detaches it from this repo. Until now, edits to"
-         " copilot/settings.json — including the devcontainer guard's wiring — have had"
-         " NO effect on the live config.")
-
-    # Name whatever the CLI added, so re-linking cannot silently drop a setting.
-    try:
-        live = json.loads(dst.read_text(encoding="utf-8"))
-        # The repo file is JSONC; strip_jsonc_line_comments() makes it parseable.
-        # A failure here is only a lost COMPARISON -- the file's own parseability
-        # is checked unconditionally by check_copilot_settings_parse() before this
-        # runs, so a syntax error is already loud by the time we get here and this
-        # `except` is no longer where it goes to die.
-        repo = json.loads(strip_jsonc_line_comments(src.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        warn("  Could not compare the two files; inspect them by hand before continuing.")
-        return
-
-    if isinstance(live, dict) and isinstance(repo, dict):
-        extra = sorted(set(live) - set(repo))
-        if extra:
-            warn(f"  Keys present only in the live file: {', '.join(extra)}. Re-linking"
-                 f" moves it to {dst.name}.bak — copy anything worth keeping into"
-                 " copilot/settings.json, then re-run this script.")
-        else:
-            warn("  It carries no top-level keys this repo's copy lacks, so re-linking"
-                 f" loses nothing but CLI-side formatting (a copy lands in {dst.name}.bak).")
-
-copilot_settings_src = DOTFILES / "copilot" / "settings.json"
-copilot_settings_dst = copilot_dir / "settings.json"
-if AI_ENABLED is None:
-    # Invalid profile: the tri-state's "leave alone" state -- same rule as
-    # apply_gated_links(None, ...) below. No basis to decide add or remove, so
-    # this destination is not touched at all, not even the unlink branch.
-    copilot_settings_ok = True  # not a parse failure -- nothing evaluated by design
-elif AI_ENABLED:
-    # UNCONDITIONAL, EVERY RUN, BEFORE THE LINK. A settings.json the CLI cannot parse
-    # turns the devcontainer guard off with no warning of any kind (see the function's
-    # docstring), so the only place that can be caught is here. Gate the symlink on it:
-    # installing a file we know is broken would be actively worse than leaving the
-    # previous one in place.
-    copilot_settings_ok = check_copilot_settings_parse(copilot_settings_src)
-    report_detached_copilot_settings(copilot_settings_src, copilot_settings_dst)
-    # This link is also the REPAIR for the detached case reported just above, not only
-    # a first-install step: it is the only thing that reattaches the live config to
-    # this repo after the CLI has rewritten it. Re-run install.py whenever
-    # `ls -l ~/.copilot/settings.json` shows a regular file instead of a symlink.
-    if copilot_settings_ok:
-        link(copilot_settings_src, copilot_settings_dst)
-    else:
-        error(f"SKIPPED linking {copilot_settings_dst} — see the errors above.")
-else:
-    copilot_settings_ok = True  # not applicable at this profile -- nothing installed by design
-    unlink_gated(copilot_settings_dst)
-
-apply_gated_links(AI_ENABLED, [
-    (DOTFILES / "claude" / "CLAUDE.md",      copilot_dir / "copilot-instructions.md"),
-    # The hooks directory symlink is load-bearing, not cosmetic -- same class of trap
-    # as Kilo's plugin dir above. copilot/settings.json invokes the guard as
-    # `bash "$HOME/.copilot/hooks/require-devcontainer.sh"` (Copilot does expand
-    # $HOME inside a hook command -- verified empirically, it is undocumented), so
-    # without this link the script simply is not there and the guard never fires:
-    # no error, no log line, just an unguarded session.
-    (DOTFILES / "copilot" / "hooks",         copilot_dir / "hooks"),
-    # Personal custom agents -- Copilot discovers them as ~/.copilot/agents/*.agent.md.
-    (DOTFILES / "copilot" / "agents",        copilot_dir / "agents"),
-    # Skills point at claude/skills deliberately: the SAME source of truth Claude
-    # Code uses, not a copy. Copilot reads SKILL.md in the identical format, and a
-    # whole-directory symlink here was confirmed to list every skill under "Personal
-    # skills" in a live session and to actually load them. Same reasoning as
-    # copilot-instructions.md above and Kilo's AGENTS.md -- one file, both tools.
-    (DOTFILES / "claude" / "skills",         copilot_dir / "skills"),
-])
+log("Cleaning up stale Kilo / Copilot CLI links...")
+prune_stale_kilo_copilot_links()
 
 # ── legacy machine-state provisioning ─────────────────────────────────────────
 # Everything that is package/CLI installs, credential-store seeding,
@@ -1054,15 +837,10 @@ if shell_changed:
 else:
     success("Done! No shell-init files changed -- no new shell needed.")
 
-# Restated last, on purpose. A broken copilot/settings.json silently disables the
-# devcontainer guard, and an error a few hundred lines up the scrollback is an
-# error nobody reads. Non-zero exit so a caller (or CI) notices too. Same
-# treatment for an invalid profile file -- see resolve_ai_gate() above.
+# Restated last, on purpose: an error a few hundred lines up the scrollback is
+# an error nobody reads. Non-zero exit so a caller (or CI) notices too, for an
+# invalid profile file -- see resolve_ai_gate() above.
 _exit_code = 0
-if not copilot_settings_ok:
-    error("copilot/settings.json did NOT parse and was not installed — the Copilot"
-          " devcontainer guard is not wired up. Fix it and re-run this script.")
-    _exit_code = 1
 if ACTIVE_PROFILE is None:
     error(f"{_profile_mod.profile_path()} holds an invalid profile — AI configuration"
           " was left untouched (neither linked nor unlinked). Fix it and re-run this script.")

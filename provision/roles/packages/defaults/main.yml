@@ -46,19 +46,16 @@ packages_apt_cache_valid_time: 3600
 packages_apt_exclude: []
 
 # ── AI CLI + dev-tool pins ───────────────────────────────────────────────────
-# These four constants (packages_copilot_cli_version, packages_kilo_cli_version,
-# packages_devcontainers_cli_version, packages_rtk_version /
+# These constants (packages_devcontainers_cli_version, packages_rtk_version /
 # packages_rtk_installer_sha) are lifted verbatim from
-# legacy/provision_legacy.py's KILO_CLI_VERSION / COPILOT_CLI_VERSION /
-# DEVCONTAINERS_CLI_VERSION / RTK_VERSION / RTK_INSTALLER_SHA constants (#41).
+# legacy/provision_legacy.py's DEVCONTAINERS_CLI_VERSION / RTK_VERSION /
+# RTK_INSTALLER_SHA constants (#41).
 #
 # THIS FILE IS NOW THE SINGLE SOURCE OF TRUTH for these pins going forward --
 # legacy/provision_legacy.py's copies are kept only until that module retires
 # (its own docstring gates that on verified parity, not on this PR landing).
 # Bump here first, then mirror the same values into legacy's constants so the
 # two paths can't silently drift apart while both are alive.
-packages_copilot_cli_version: "1.0.80"
-packages_kilo_cli_version: "7.4.22"
 packages_devcontainers_cli_version: "0.89.0"
 
 # rtk (Rust Token Killer) — installed from the project's own release script.

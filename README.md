@@ -7,14 +7,11 @@ Personal dev machine config for macOS, Linux, and Windows — built to work seam
 | Path | What it configures |
 |------|-------------------|
 | `git/` | `.gitconfig` with aliases, delta diff, sane push/pull defaults |
-| `shell/` | `.zshrc`, `.bashrc`, shared `aliases.sh` and `exports.sh` (exports `CLAUDE_CODE_OAUTH_TOKEN`, `GH_TOKEN`, and any forwarded Kilo provider keys) |
-| `powershell/` | PowerShell 7+ profile (PSReadLine, posh-git, `claude` → WSL forwarding, `kilo` → WSL forwarding, `copilot` → WSL forwarding, `rtk` → WSL forwarding) + a Windows PowerShell 5.1 shim that hands off to pwsh |
+| `shell/` | `.zshrc`, `.bashrc`, shared `aliases.sh` and `exports.sh` (exports `CLAUDE_CODE_OAUTH_TOKEN`, `GH_TOKEN`) |
+| `powershell/` | PowerShell 7+ profile (PSReadLine, posh-git, `claude` → WSL forwarding, `rtk` → WSL forwarding) + a Windows PowerShell 5.1 shim that hands off to pwsh |
 | `cmd/` | `init.cmd` — doskey macros + prompt for cmd.exe, loaded via AutoRun |
 | `vscode/` | `settings.json`, `keybindings.json`, `extensions.txt` |
-| `claude/` | Claude Code **global** config (`CLAUDE.md`, `settings.json`), plus `agents/` (the subagent roster, led by the `number-one` orchestrator — generated, see `roster/` below), `skills/` (on-demand procedural knowledge, including the global-vs-project config-scoping convention and the vendored `caveman` output-compression skill), `hooks/` (`PreToolUse` guardrails blocking PR-merge/force-push and AI-attribution lines, the devcontainer guard the other two CLIs defer to, and `rtk-rewrite.sh` for token-saving command rewrites) and `rtk-awareness.md` |
-| `roster/` | Jinja2 templates (`templates/*.md.j2`) and the generator (`render.py`) that produce every file under `claude/agents/`, `kilo/.kilo/agents/` and `copilot/agents/`. `make roster` regenerates them; `make roster-check` (also CI's `agent-spine-drift` job) regenerates and fails on any diff. See [Sharing the roster](#sharing-the-roster-with-kilo-and-copilot) |
-| `kilo/` | Kilo Code global config (`kilo.jsonc`, `tui.jsonc`), plus `plugin/` (a thin shim porting the devcontainer guard to Kilo) and `.kilo/agents/` (the `number-one` orchestrator subagent in Kilo's frontmatter format — the only one of the five ported so far, and Kilo gets no skills wiring at all). `AGENTS.md` is symlinked from `claude/CLAUDE.md` |
-| `copilot/` | GitHub Copilot CLI global config: `settings.json` (the `preToolUse` hook wiring plus `includeCoAuthoredBy: false`), `hooks/` (a shim porting the same devcontainer guard) and `agents/` (the subagent roster, generated into Copilot's `*.agent.md` schema — five agents, but not the same five: no provisioning agent, and `devcontainer-reviewer` stands in for the dev-env sign-off half of Claude's `chief-engineer`). `copilot-instructions.md` and `skills/` are symlinked straight from `claude/CLAUDE.md` and `claude/skills/` — same pattern, same source of truth |
+| `claude/` | Claude Code **global** config (`CLAUDE.md`, `settings.json`), plus `agents/` (the subagent roster, led by the `number-one` orchestrator — hand-maintained, see "Maintaining the agent roster" below), `skills/` (on-demand procedural knowledge, including the global-vs-project config-scoping convention and the vendored `caveman` output-compression skill), `hooks/` (`PreToolUse` guardrails blocking PR-merge/force-push and AI-attribution lines, the devcontainer guard the other two CLIs defer to, and `rtk-rewrite.sh` for token-saving command rewrites) and `rtk-awareness.md` |
 | `starship/` | Cross-shell prompt config |
 | `tmux/` | `.tmux.conf` with vim-style nav and Catppuccin colours |
 | `ssh/` | `config.template` (rendered to `~/.ssh/config`, no keys) |
@@ -93,7 +90,7 @@ a local, dependabot-style update loop without needing a GitHub remote.
 
 ## Devcontainers
 
-VS Code will automatically clone this repo and run `install.sh` inside every devcontainer you open, giving you your shell config, git aliases, starship prompt, the Claude Code CLI, the Kilo Code CLI, the GitHub Copilot CLI, the GitHub CLI (`gh`), and `delta` everywhere.
+VS Code will automatically clone this repo and run `install.sh` inside every devcontainer you open, giving you your shell config, git aliases, starship prompt, the Claude Code CLI, the GitHub CLI (`gh`), and `delta` everywhere.
 
 **Enable it once in VS Code settings:**
 
@@ -103,7 +100,7 @@ VS Code will automatically clone this repo and run `install.sh` inside every dev
 "dotfiles.installCommand": "~/dotfiles/install.sh"
 ```
 
-These are already set in `vscode/settings.json`. The install script detects the container context (`/.dockerenv`, `$REMOTE_CONTAINERS`, `$CODESPACES`) and skips host-only steps like VS Code settings and macOS defaults. If the base image has no `python3` (e.g. `mcr.microsoft.com/devcontainers/base:bookworm`), `install.sh` first installs the distro package with `apt-get` — only in a container, and only as root or via passwordless `sudo -n`; otherwise it stops with a `python3 not found` error and a remedy. The installer then attempts to install starship, the Claude Code CLI, the Kilo Code CLI, the GitHub Copilot CLI, `gh`, and `delta` (via `apt-get`) for whichever of those are missing from the base image.
+These are already set in `vscode/settings.json`. The install script detects the container context (`/.dockerenv`, `$REMOTE_CONTAINERS`, `$CODESPACES`) and skips host-only steps like VS Code settings and macOS defaults. If the base image has no `python3` (e.g. `mcr.microsoft.com/devcontainers/base:bookworm`), `install.sh` first installs the distro package with `apt-get` — only in a container, and only as root or via passwordless `sudo -n`; otherwise it stops with a `python3 not found` error and a remedy. The installer then attempts to install starship, the Claude Code CLI, `gh`, and `delta` (via `apt-get`) for whichever of those are missing from the base image.
 
 Git identity comes along for free too: VS Code's Dev Containers "copy git config" feature copies your host `~/.gitconfig` into every container automatically, and since it's a single rendered file (see [Machine-specific config](#machine-specific-config)) rather than one that `include`s another, there's nothing project-specific to configure — no per-project bind mount needed. (Copy-git-config does *not* follow `include.path` — [microsoft/vscode-remote-release#9469](https://github.com/microsoft/vscode-remote-release/issues/9469) — which is what a split file would require.)
 
@@ -115,11 +112,11 @@ git-credential forwarding, since the latter is only confirmed to work for
 real git hosts, not the synthetic host `secrets/` uses for the Claude Code
 token (see [secrets/README.md](secrets/README.md)).
 
-**`sp [path]`** is the terminal equivalent of clicking "Reopen in Container" in VS Code: it builds/starts the project's devcontainer via the `devcontainer` CLI and drops you into a shell inside it. Pass `-c`/`--code` to attach VS Code to the container instead of opening a shell. Backed by `tools/start-project.sh`; the `devcontainer` CLI itself is installed by `install.py` (via `legacy/provision_legacy.py`; pinned as `DEVCONTAINERS_CLI_VERSION`, same npm-global pattern as Kilo/Copilot).
+**`sp [path]`** is the terminal equivalent of clicking "Reopen in Container" in VS Code: it builds/starts the project's devcontainer via the `devcontainer` CLI and drops you into a shell inside it. Pass `-c`/`--code` to attach VS Code to the container instead of opening a shell. Backed by `tools/start-project.sh`; the `devcontainer` CLI itself is installed by `install.py` (via `legacy/provision_legacy.py`; pinned as `DEVCONTAINERS_CLI_VERSION`).
 
 ## Claude Code
 
-`claude/agents/number-one.md` is a global orchestrator subagent ("Number One") — decompose an order into tracked tasks, delegate implementation to worker subagents, keep their PRs pushed and current, and hand off to you for review. It never merges: `claude/hooks/block-pr-merge.sh` (wired up via `claude/settings.json`'s `PreToolUse` hook, plus a `permissions.deny` rule) hard-blocks `gh pr merge` and unsafe `git push --force` for every agent, including any subagent it spawns. `claude/hooks/block-ai-attribution.sh` is wired the same way and blocks AI-attribution lines from reaching git history or any repo artifact. A third guardrail, `claude/hooks/require-devcontainer.sh`, keeps project work inside that project's devcontainer instead of on the bare host — it's the one hook both other CLIs defer to rather than reimplement, see [Sharing the roster](#sharing-the-roster-with-kilo-and-copilot).
+`claude/agents/number-one.md` is a global orchestrator subagent ("Number One") — decompose an order into tracked tasks, delegate implementation to worker subagents, keep their PRs pushed and current, and hand off to you for review. It never merges: `claude/hooks/block-pr-merge.sh` (wired up via `claude/settings.json`'s `PreToolUse` hook, plus a `permissions.deny` rule) hard-blocks `gh pr merge` and unsafe `git push --force` for every agent, including any subagent it spawns. `claude/hooks/block-ai-attribution.sh` is wired the same way and blocks AI-attribution lines from reaching git history or any repo artifact. A third guardrail, `claude/hooks/require-devcontainer.sh`, keeps project work inside that project's devcontainer instead of on the bare host.
 
 Alongside Number One the roster carries `chief-engineer` (fresh-project provisioning and dev-environment sign-off), `security-officer` (independent read-only review), `implementation-engineer` (scoped implementation through to a CI-green PR), and `duty-officer` (cheap read-only status checks). `claude/skills/` holds procedural knowledge that loads on demand instead of being retyped into every brief — verification discipline, PR/branch hygiene, the dotfiles commit protocol, the security-review checklist, the end-of-session close-out (`session-close`), and the config-scoping convention below.
 
@@ -130,187 +127,13 @@ Number One can also grow the roster itself: when it identifies a recurring role 
 Two third-party tools aimed at cutting token usage are wired in. Both are vendored into this repo rather than installed by their own auto-patchers, so every file they touch is under version control here.
 
 - **[rtk](https://github.com/rtk-ai/rtk)** (Rust Token Killer) — a CLI proxy that filters/compresses command output before it reaches the model. `claude/hooks/rtk-rewrite.sh` is a `PreToolUse` `Bash` hook (registered **last** in `claude/settings.json`, after the merge/attribution/devcontainer guards, so those are evaluated first) that transparently rewrites recognised read-only commands — `git status`, `ls`, `grep`, `cargo test`, … — to their `rtk …` equivalents. The hook exits 0 on every error path (missing binary, missing `jq`, old version), so it never blocks a command. The binary is installed by `install.py` (via `legacy/provision_legacy.py`) from rtk's own release script — pinned to a commit (`RTK_INSTALLER_SHA`, not a mutable tag), which then downloads and checksum-verifies the `RTK_VERSION` binary — into `~/.local/bin`. `claude/rtk-awareness.md` is vendored and linked to `~/.claude/rtk-awareness.md` but deliberately **not** pulled into `CLAUDE.md` — the hook needs no context to work; `@rtk-awareness.md` is there on demand for the `rtk gain` / `rtk discover` meta-commands.
-- **[caveman](https://github.com/JuliusBrussee/caveman)** — an output-compression style. Only its core skill is vendored, as `claude/skills/caveman/SKILL.md` (rides the existing `claude/skills/` symlink into Claude Code and Copilot). Activate per session with `/caveman` (`lite` / `full` / `ultra`); `stop caveman` reverts. The SessionStart hooks, statusline badge, MCP tools and plugin from its full installer are **not** installed.
+- **[caveman](https://github.com/JuliusBrussee/caveman)** — an output-compression style. Only its core skill is vendored, as `claude/skills/caveman/SKILL.md` (rides the existing `claude/skills/` symlink into Claude Code). Activate per session with `/caveman` (`lite` / `full` / `ultra`); `stop caveman` reverts. The SessionStart hooks, statusline badge, MCP tools and plugin from its full installer are **not** installed.
 
 Independent benchmarking (JetBrains, July 2026) found real-world savings well below the headline claims — caveman around an 8.5% output-token reduction, rtk roughly break-even depending on reasoning effort — so treat these as experiments. `rtk gain` reports rtk's measured savings; caveman's own `docs/HONEST-NUMBERS.md` covers the net-of-overhead picture. To back either out: remove the `rtk-rewrite.sh` hook entry from `claude/settings.json` (and the `install.py` stanza), or delete `claude/skills/caveman/`.
 
-### Sharing the roster with Kilo and Copilot
+### Maintaining the agent roster
 
-Three CLIs run side by side on this machine — Claude Code, Kilo Code, and the
-GitHub Copilot CLI — and the goal is that a session behaves the same way
-whichever one is driving. What actually crosses the tool boundary today:
-
-| | Claude Code | Kilo Code | GitHub Copilot CLI |
-|---|---|---|---|
-| Global instructions | `claude/CLAUDE.md` | the same file, symlinked as `~/.config/kilo/AGENTS.md` | the same file, symlinked as `~/.copilot/copilot-instructions.md` |
-| Devcontainer guard | `claude/hooks/require-devcontainer.sh` | `kilo/plugin/require-devcontainer.ts` (shim) | `copilot/hooks/require-devcontainer.sh` (shim) |
-| Skills | `claude/skills/` | none | the same directory, symlinked to `~/.copilot/skills` |
-| Subagents | all five | one (`number-one`) | five, generated (`roster/`) — no provisioning agent, `devcontainer-reviewer` for sign-off review |
-| Never-merge enforcement | `block-pr-merge.sh` + a `permissions.deny` rule | `kilo.jsonc`'s `permission` deny rules | prose in the agent definition only |
-| No AI-attribution trailers | `block-ai-attribution.sh` | prose only | `"includeCoAuthoredBy": false` in `copilot/settings.json` (the CLI defaults this **on**) |
-
-**Every file in the three `agents/` directories above is generated, not hand-maintained.**
-`roster/templates/*.md.j2` holds one Jinja2 template per role; `roster/render.py`
-renders each into its per-tool target(s) listed in `roster/targets.py` — Claude's
-copy is the source of truth, and per-tool variation (frontmatter, tool grants,
-enforcement-mechanism wording, the project-config-path convention) is expressed
-as template variables and conditionals, not as a second file to keep in sync by
-hand. `<!-- PER-TOOL:BEGIN label --> ... <!-- PER-TOOL:END label -->` markers
-still appear in the rendered output of `number-one`'s definition, marking the
-same per-tool variation points they always have — they're cosmetic now (nothing
-parses them at commit time any more) but they keep the rendered files readable
-as a diff against history. Run `make roster` after editing a template; CI's
-`agent-spine-drift` job runs `make roster-check`, which regenerates into memory
-and fails with a per-file diff if a committed file has drifted from its
-template — whether because someone hand-edited a generated file directly, or
-edited a template and forgot to regenerate. This replaced an earlier mechanism
-(a `hooks/pre-commit` spine/marker comparison plus a `tools/sync-agent.sh`
-fixer) that compared two-to-three independently hand-maintained copies for
-byte-identical stretches; with generation, there's nothing left to compare —
-`hooks/pre-commit` now only carries the ABSOLUTE RULE (never-merge) invariant
-check, which is independent of generation on purpose (see that file's header).
-
-Both ports of the devcontainer guard are deliberately **shims**: each translates
-its own tool's hook payload into the shape `claude/hooks/require-devcontainer.sh`
-already expects on stdin, then defers to that script's exit code for every
-decision. Neither holds any git/marker/container-detection logic of its own, and
-neither should ever grow any — two copies of a guard drift, and a drift here
-means either spurious blocks or, far worse, a silent bypass of the one rule
-keeping agent work off the bare host.
-
-The gaps, none of them papered over:
-
-- **Neither port has the `chief-engineer` exemption, so the Copilot roster
-  ships no provisioning agent at all.** Both shims hardcode an `agent_type` the
-  guard never treats as exempt, because neither tool's hook payload carries an
-  agent identity to key an exemption off — Copilot's is `sessionId`,
-  `timestamp`, `cwd`, `toolName`, `toolArgs` and nothing more. Host bootstrap
-  necessarily runs before a container exists, so it needs that by-name
-  exemption; without one, a `git init` would succeed and every following `git
-  add`/`git commit`/`docker build` would be denied, leaving a half-initialized
-  repo. Rather than ship an agent that strands itself, there is no
-  `copilot/agents/chief-engineer.agent.md`: `copilot/agents/number-one.agent.md`
-  order 1 instead tells it to stop and report that host bootstrap runs under
-  Claude Code, whose guard does receive an agent identity and exempts
-  `chief-engineer` by name. The dev-environment *sign-off review* half of the
-  Claude role does survive as `copilot/agents/devcontainer-reviewer.agent.md`,
-  scoped to `read`/`grep`/`glob` with no `shell` or `edit` — enforcement by
-  tool grant, not by banner. Whether Copilot ever gets a real provisioning path
-  is a decision for you, not a default a shim should assume.
-- **`number-one`'s "NEVER MERGE" rule is only mechanically enforced under Claude
-  Code and Kilo** — by the hook plus `permissions.deny` in the first case, and
-  `kilo.jsonc`'s `permission` block in the second. Under Copilot it is prose in
-  `copilot/agents/number-one.agent.md` and
-  `copilot/agents/implementation-engineer.agent.md` and nothing else:
-  `block-pr-merge.sh` was not ported, and `require-devcontainer.sh` never
-  inspects merge commands. Both files say so outright rather than claiming a
-  backstop that isn't there — a rule that believes it is enforced when it isn't
-  is worse than one that knows it isn't.
-- **AI-attribution is the one prose rule that did get a mechanical backstop
-  under Copilot, and it needed one urgently.** `block-ai-attribution.sh` was not
-  ported — but leaving it at that would have been worse than nothing, because
-  the Copilot CLI **defaults to instructing the agent to add a
-  `Co-authored-by:` trailer to every commit**. Its own settings registry
-  describes `includeCoAuthoredBy` as "Add a Co-authored-by trailer to commits",
-  and `app.js` wires it as `coauthorEnabled: T.includeCoAuthoredBy !== false` —
-  so omitting the key opts *in*, directly against `claude/CLAUDE.md`'s rule.
-  `copilot/settings.json` therefore sets `"includeCoAuthoredBy": false`.
-  Verified: the key is on the CLI's canonical top-level settings list in the
-  shipped runtime, and `copilot version` accepts the file without the "Ignoring
-  unknown top-level key(s)" warning it emits for a made-up key.
-- **`~/.copilot/settings.json` does not stay a symlink.** Copilot writes
-  settings atomically (temp file plus rename), so saving them **replaces the
-  symlink with a regular file** rather than writing through it. Ordinary actions
-  trigger it — `copilot skill add`, `copilot plugin install`, `/memory on|off`,
-  `/settings ...` — and it was reproduced here with `copilot skill add`. Nothing
-  leaks into this repo (the CLI writes its own file, not ours), and the hook
-  block survives the rewrite and keeps firing; what is lost is that
-  `copilot/settings.json` **stops being the source of truth**, so later edits to
-  the matcher, the timeout or the hook path sit there doing nothing. Every `//`
-  comment is stripped and the hook schema is normalized too. Detect it with
-  `ls -l ~/.copilot/settings.json` — it should be a symlink into
-  `~/code/dotfiles/copilot/`. Repair it by re-running `install.py`, which now
-  checks for exactly this on every run, warns loudly, and names any top-level
-  key the CLI added before the re-link moves the detached file to
-  `settings.json.bak`.
-- **A `settings.json` the CLI can't parse disables the hook silently.** Observed:
-  one syntax error injected into `~/.copilot/settings.json` and the CLI printed
-  no warning and no error, the hook never ran, and a write landed in a guarded
-  repo. An *unknown key* does warn, and trailing commas are tolerated; it is
-  specifically the parse failure that says nothing. Since `copilot/settings.json`
-  is hand-maintained JSONC with ~80 comment lines, that is a live risk on every
-  edit — so `install.py` now strips the comments and parses that file on **every
-  run**, failing loudly if it doesn't parse. Re-run `install.py` after editing
-  it rather than assuming the guard survived.
-- **Copilot's agent schema is lossier than Claude's.** There is no equivalent of
-  `color` or `permissionMode`, and the `skill` and `sql` tools appear to be
-  granted no matter what an agent's `tools:` list says — so that list reads as a
-  floor, not a ceiling.
-- **A Copilot `preToolUse` hook that times out fails open — the tool call is
-  allowed through — and nothing can switch that off.** This is confirmed fact,
-  not inference. The shipped v1.0.80 runtime
-  (`node_modules/@github/copilot-linux-x64/prebuilds/linux-x64/runtime.node`)
-  carries the message template `timed out; allowing the tool call to proceed:`
-  in its string table, immediately beside `Denied by preToolUse hook:` and the
-  errored-hook wording `(fail-closed):`. A hook that *errors* fails closed; a
-  hook that *times out* does not. There is no settings key for it. (The strings
-  are prefix-compressed in that table, so a whole-sentence `grep -F` finds
-  nothing — grep the fragment.)
-
-  It matters because the guard runs once per path in a multi-file `apply_patch`,
-  so padding a patch with harmless paths is a way anyone can reach that
-  fail-open, by accident as easily as on purpose. Measured before the fix:
-  2000 paths took 19.7s, 3000 took 26.0s, and at 4000 paths (~260 KB, well
-  inside one model response) the hook blew the 30s `timeoutSec` and the write
-  would have landed — every path in the patch, guarded ones included.
-
-  The shim now bounds itself on three axes, each a **deny** on exceed: raw
-  payload size (4 MiB, counted in real **bytes** — the shim exports `LC_ALL=C`
-  precisely so `${#input}` is a byte count and not a character count, which used
-  to let a multibyte payload carry 4× the declared ceiling), a ceiling of 200
-  target paths checked before any per-path work happens, and a 20s wall-clock
-  budget with each individual guard spawn wrapped in `timeout` so one blocked
-  path (a dead `/mnt` mount will do it) can't run the clock out. The 4000-path
-  patch now denies in 0.06s, and the 15.6 MB multibyte payload that the
-  character-counting ceiling allowed through in 16.8s now denies in 0.7s.
-
-  **Be precise about the margin, because it is smaller than it looks.** Measured
-  on this machine after those fixes, the worst case observed is **~20.4s**, and
-  the **ceiling the code actually permits is just under 21s** — in both
-  directions, allow and deny — against a 30s `timeoutSec`. That is a margin of
-  roughly **1.43×**: not the ~3× the first version of this section claimed, and
-  not the ~1.5× the second one did. Cite the 21s ceiling rather than the
-  measurement; the measurement is only a lower bound on it, and a slower box
-  moves it.
-
-  Both worst cases are set by the 20s guard budget rather than by the payload
-  ceiling, and the extra second past 20 is arithmetic rather than slop. The budget
-  is checked at the *top* of each guard iteration, so a payload that keeps every
-  spawn slow-but-finite (200 paths each with ~18 nonexistent directory segments,
-  which the guard walks one `dirname` spawn at a time — about 15 KB of patch text)
-  rides the loop right up to it; and each spawn's own deadline is computed from
-  bash's `SECONDS`, which counts *whole* seconds, so a spawn starting at 19.99s
-  elapsed is handed a full extra second and is killed at ~21.0s. The ~1s of
-  payload parsing does **not** add on top of that — `SECONDS` is anchored before
-  the payload is read, so parsing is spent from inside the budget, and that was
-  checked rather than assumed (at an identical per-spawn delay the 4 MiB-padded
-  payload finished *faster* than the unpadded one). **All of which makes the
-  fail-open hard to reach, not unreachable** — a slower machine or a wedge
-  `timeout` can't interrupt could still cross 30s, and the honest description of
-  these bounds is that they raise the cost of reaching the hole rather than
-  closing it. Treat the 20s budget and the 30s `timeoutSec` as a matched pair;
-  change one, change all of them, and re-measure rather than trusting these
-  numbers. The full table lives in the shim's own header.
-- **Copilot's `preToolUse` matcher is `.*`, deliberately.** It was an exact-name
-  allowlist of tool names, which is a silent fail-open: any name not on the list
-  gets no hook, and the list can't be checked for completeness against a packed
-  binary. Matching everything moves the decision into the shim's own `case`
-  statement, which is testable code. MCP tool calls are still out of reach at
-  any width — they raise a separate `preMcpToolCall` event that no `preToolUse`
-  matcher sees.
-- **Kilo carries one of the five subagents and no skills wiring**, which is why
-  the row above says "one" and not "all five". That gap is untouched by the
-  Copilot work and still open.
+Claude Code is the only agent CLI this repo supports. Every file in `claude/agents/` is hand-maintained; edit it directly. `hooks/pre-commit` (also run by CI as the required `agent-spine-drift` job) carries the ABSOLUTE RULE (never-merge) invariant check: any `claude/agents/*.md` that contains the `## ABSOLUTE RULE — NEVER MERGE` heading must also contain its role's required sentences byte-for-byte, and a pinned list of files known to carry the rule fails loudly if the heading or paragraph is deleted. See that file's header for the full reasoning. Deliberately rewording a never-merge directive needs the Captain's sign-off and a matching update to the sentence constants in the hook.
 
 ### Global config vs. a project's own `.claude/`
 
@@ -384,34 +207,6 @@ Set `CLAUDE_WSL_DISTRO` to target a distro other than `Debian`. The function
 only speaks up in genuinely broken situations — WSL absent, distro missing, or
 Claude Code not installed inside the distro — and refuses to run a `/mnt/…`
 Windows `claude` from inside WSL so it can't recurse into itself.
-
-### `kilo` on native Windows → WSL
-
-Same forwarding pattern as `claude` above — the Kilo Code install lives inside
-the WSL distro, and `powershell/profile.ps1` defines a `kilo` function that
-starts a Kilo session inside Debian with the same argument-forwarding
-guarantees (no cmd.exe, absolute `wsl.exe` path, no `--cd`). Run
-`npm install -g @kilocode/cli@7.4.22` inside the distro to install it there
-(pinned deliberately — see `KILO_CLI_VERSION` in `legacy/provision_legacy.py`). Set
-`KILO_WSL_DISTRO` to target a different distro.
-
-Authentication (`kilo auth login`) is done interactively inside the WSL distro —
-each provider's API key is stored in `~/.local/share/kilo/auth.json`, which the
-dotfiles never touch (no credential forwarding needed, unlike Claude Code's
-OAuth token).
-
-### `copilot` on native Windows → WSL
-
-Same forwarding pattern as `claude`/`kilo` above — the GitHub Copilot CLI
-install lives inside the WSL distro, and `powershell/profile.ps1` defines a
-`copilot` function with the same argument-forwarding guarantees. Run
-`npm install -g @github/copilot@1.0.80` inside the distro to install it there
-(pinned deliberately — see `COPILOT_CLI_VERSION` in `legacy/provision_legacy.py`). Set
-`COPILOT_WSL_DISTRO` to target a different distro.
-
-No separate login step or credential forwarding needed: Copilot CLI checks
-`GH_TOKEN` automatically, which `shell/exports.sh` already exports from `gh`'s
-own persisted session.
 
 ## Derived checkouts (pull-only mirrors)
 
@@ -544,12 +339,7 @@ itself, since that stops every running WSL distro/container.
 Git and `gh` already persist their own auth via your OS credential store /
 keyring — nothing to configure. Claude Code's token is the one gap
 (`claude setup-token` prints a token but doesn't persist it anywhere), so
-it's stored the same way via a synthetic git-credential host. Kilo Code
-authenticates via `kilo auth login` (per-provider API keys stored in
-`~/.local/share/kilo/auth.json`), which doesn't need a setup script — just
-run it once inside the distro or devcontainer where you want it active. The
-GitHub Copilot CLI needs nothing at all — it picks up the `GH_TOKEN` that
-`shell/exports.sh` already exports from `gh`'s own session. Run once per
+it's stored the same way via a synthetic git-credential host. Run once per
 machine:
 
 ```bash
@@ -683,19 +473,7 @@ for the new path.
 dotfiles/
 ├── install.sh          ← Unix entry point (bash/zsh/devcontainer)
 ├── install.ps1         ← Windows entry point (PowerShell)
-├── Makefile             ← `make roster` / `make roster-check`, see roster/ below
 ├── .gitattributes      ← forces LF line endings, even on a fresh Windows clone
-├── roster/
-│   ├── render.py        ← generator: renders templates/*.md.j2 into claude/kilo/copilot agents/
-│   ├── targets.py        ← the roster: which (role, tool) pairs get generated, and where
-│   ├── requirements.txt  ← pinned Jinja2 for CI
-│   └── templates/
-│       ├── number-one.md.j2              ← claude + kilo + copilot
-│       ├── chief-engineer.md.j2          ← claude only
-│       ├── devcontainer-reviewer.md.j2   ← copilot only
-│       ├── duty-officer.md.j2            ← claude + copilot
-│       ├── implementation-engineer.md.j2 ← claude + copilot
-│       └── security-officer.md.j2        ← claude + copilot
 ├── git/
 │   ├── .gitconfig.template  ← rendered (not symlinked) into ~/.gitconfig, see below
 │   ├── .gitignore_global
@@ -706,7 +484,7 @@ dotfiles/
 │   ├── post-checkout
 │   ├── post-merge
 │   ├── post-rewrite
-│   └── pre-commit                ← ABSOLUTE RULE (never-merge) invariant check, see roster/ above
+│   └── pre-commit                ← ABSOLUTE RULE (never-merge) invariant check, see "Maintaining the agent roster"
 ├── shell/
 │   ├── .bashrc
 │   ├── .bash_profile
@@ -733,7 +511,7 @@ dotfiles/
 │   │   ├── security-officer.md    ← independent read-only review
 │   │   ├── implementation-engineer.md
 │   │   └── duty-officer.md        ← cheap read-only status checks
-│   ├── skills/                ← procedural knowledge, loaded on demand (also → ~/.copilot/skills)
+│   ├── skills/                ← procedural knowledge, loaded on demand
 │   │   ├── claude-config-scoping/     ← global tier vs. a project's own .claude/
 │   │   ├── devcontainer-first/        ← the container rule the guard hook enforces
 │   │   ├── verification-discipline/
@@ -744,25 +522,6 @@ dotfiles/
 │       ├── block-pr-merge.sh        ← PreToolUse guardrail: blocks gh pr merge / unsafe force-push
 │       ├── block-ai-attribution.sh  ← PreToolUse guardrail: blocks AI-attribution lines
 │       └── require-devcontainer.sh  ← PreToolUse guardrail: keeps project work inside its devcontainer
-├── kilo/
-│   ├── kilo.jsonc              ← symlinked → ~/.config/kilo/kilo.jsonc (permissions, providers)
-│   ├── tui.jsonc               ← symlinked → ~/.config/kilo/tui.jsonc (theme, notifications)
-│   ├── plugin/                 ← symlinked → ~/.config/kilo/plugin (must be a real symlink)
-│   │   └── require-devcontainer.ts  ← shim: defers to claude/hooks/require-devcontainer.sh
-│   └── .kilo/
-│       └── agents/
-│           └── number-one.md   ← orchestrator subagent (Kilo frontmatter format)
-├── copilot/
-│   ├── settings.json           ← symlinked → ~/.copilot/settings.json (preToolUse wiring + no-coauthor; NOT config.json;
-│   │                              the CLI detaches this symlink when it saves settings — re-run install.py)
-│   ├── hooks/                  ← symlinked → ~/.copilot/hooks (load-bearing: settings.json calls into it)
-│   │   └── require-devcontainer.sh  ← shim: defers to claude/hooks/require-devcontainer.sh
-│   └── agents/                 ← symlinked → ~/.copilot/agents (Copilot's *.agent.md schema)
-│       ├── number-one.agent.md
-│       ├── devcontainer-reviewer.agent.md  ← review-only; no provisioning agent under Copilot (see below)
-│       ├── security-officer.agent.md
-│       ├── implementation-engineer.agent.md
-│       └── duty-officer.agent.md
 ├── starship/
 │   └── starship.toml
 ├── tmux/

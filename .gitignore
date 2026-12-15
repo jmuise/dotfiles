@@ -10,8 +10,9 @@ ssh/sockets/
 # macOS
 .DS_Store
 
-# Kilo project-level config (created at runtime by the CLI — separate from the
-# tracked kilo/ directory, which holds global config symlinked to ~/.config/kilo/)
+# Kilo project-level config (created at runtime by the Kilo CLI, which this
+# repo no longer supports). Kept so a leftover local .kilo/ doesn't show up as
+# untracked.
 /.kilo/
 
 # Editor

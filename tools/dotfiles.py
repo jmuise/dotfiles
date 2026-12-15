@@ -22,8 +22,8 @@ Switching profiles is three steps, in order:
      write_profile() already carries the issue-#29 symlink-ancestry check
      (warn + skip, never raise) and the atomic temp-file-plus-rename write;
      this module does not re-implement either.
-  2. Re-run install.py so this checkout's own symlinks (~/.claude,
-     ~/.config/kilo, ~/.copilot) match the new profile immediately.
+  2. Re-run install.py so this checkout's own symlinks (~/.claude)
+     match the new profile immediately.
   3. If `ansible-playbook` is on PATH, re-run provision/site.yml scoped to
      the tags that matter for a profile switch (packages, not e.g. macOS
      defaults) so machine-level state (AI CLI installs) matches too. If it
@@ -73,7 +73,7 @@ def error(m: str) -> None:
 # provision/roles/packages/tasks/main.yml, which tag the profile-gated AI CLI
 # install task `ai_clis` specifically so a profile switch doesn't have to
 # re-run the whole apt/brew package sweep (slow, needs sudo) just to pick up
-# claude/copilot going in or out. Kept as a tuple (not a single string) so a
+# claude going in or out. Kept as a tuple (not a single string) so a
 # future consumer of provision/site.yml's tags doesn't have to re-split one.
 ANSIBLE_TAGS = ("ai_clis",)
 

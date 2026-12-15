@@ -4,15 +4,14 @@
 # profile=bare this file never runs, which is the whole point of the nesting:
 # bare ⊂ inline ⊂ agentic.
 #
-# Mirrors four CLIs legacy/provision_legacy.py installs on Linux/macOS:
+# Mirrors the AI-adjacent CLIs legacy/provision_legacy.py installs on
+# Linux/macOS:
 #   claude   -> official tarball installer (self-updating, unpinned upstream)
-#   copilot  -> npm global @github/copilot, version-pinned
-#   kilo     -> npm global @kilocode/cli, version-pinned (#41)
 #   rtk      -> project release script, pinned to an immutable commit +
 #               checksum-verified binary (#41; see defaults/main.yml)
 #
 # None of these run on native Windows -- powershell/profile.ps1 forwards
-# claude/copilot/kilo/rtk into the WSL distro instead (provision/roles/wsl,
+# claude/rtk into the WSL distro instead (provision/roles/wsl,
 # #43, is where that WSL-side install actually happens; out of scope here).
 # Legacy did not gate these on profile at all -- gating them here (rather
 # than always installing when not-Windows, as legacy did) is a deliberate
@@ -41,53 +40,6 @@
   # This task only runs when `claude` is absent, so running it is itself the
   # change. (command/shell are skipped under --check regardless.)
   changed_when: true
-
-# community.general.npm hard-requires the npm executable to exist, even
-# under --check -- it errors outright rather than previewing a change if npm
-# isn't on PATH yet. On a truly fresh box that matters: apt.yml's nodejs/npm
-# install is only *simulated* under --check, so npm never actually lands,
-# and the two npm-based tasks below would abort the whole check-mode run.
-# Probe first and preview instead of invoking npm when it's not really
-# there. Confirmed against a fresh debian:trixie container while verifying
-# this role (#41).
-- name: Check whether npm is available
-  ansible.builtin.command: sh -c 'command -v npm'
-  register: _packages_npm_present
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: ansible_facts['os_family'] != 'Windows'
-
-- name: Preview the GitHub Copilot CLI / Kilo Code CLI installs (check mode, npm not yet available)
-  ansible.builtin.debug:
-    msg: >-
-      would ensure @github/copilot@{{ packages_copilot_cli_version }} and
-      @kilocode/cli@{{ packages_kilo_cli_version }} are installed (npm
-      global) once nodejs/npm from packages/apt.txt is actually installed
-  when:
-    - ansible_facts['os_family'] != 'Windows'
-    - ansible_check_mode
-    - _packages_npm_present.rc != 0
-
-- name: Ensure GitHub Copilot CLI is installed (npm global, pinned)
-  community.general.npm:
-    name: "@github/copilot"
-    version: "{{ packages_copilot_cli_version }}"
-    global: true
-    state: present
-  when:
-    - ansible_facts['os_family'] != 'Windows'
-    - not (ansible_check_mode and _packages_npm_present.rc != 0)
-
-- name: Ensure Kilo Code CLI is installed (npm global, pinned)
-  community.general.npm:
-    name: "@kilocode/cli"
-    version: "{{ packages_kilo_cli_version }}"
-    global: true
-    state: present
-  when:
-    - ansible_facts['os_family'] != 'Windows'
-    - not (ansible_check_mode and _packages_npm_present.rc != 0)
 
 - name: Check whether rtk is already on PATH
   ansible.builtin.command: sh -c 'command -v rtk'
