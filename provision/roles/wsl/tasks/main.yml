@@ -68,6 +68,10 @@
     - name: Bridge WSL git credentials to the Windows Credential Manager
       ansible.builtin.import_tasks: gcm_bridge.yml
 
+    - name: Relay the Windows OpenSSH agent into WSL (wsl2-ssh-agent)
+      ansible.builtin.import_tasks: ssh_agent_bridge.yml
+      when: wsl_manage_ssh_agent_bridge | bool
+
     - name: Distro setup (/etc/wsl.conf)
       ansible.builtin.import_tasks: distro.yml
       when: wsl_manage_etc_wsl_conf | bool
