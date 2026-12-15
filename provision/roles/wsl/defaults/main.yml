@@ -47,6 +47,23 @@ wsl_windows_gcm_path: ""
 wsl_gcm_bin_dir: "{{ ansible_facts['env']['HOME'] }}/.local/bin"
 wsl_gcm_wrapper_name: "dotfiles-gcm-bridge"
 
+# ── SSH agent bridge (wsl2-ssh-agent) ────────────────────────────────────────
+# Relays the Windows OpenSSH agent into WSL; see tasks/ssh_agent_bridge.yml.
+# Pinned, with each asset's sha256 taken from the GitHub release's own asset
+# digests (gh api repos/mame/wsl2-ssh-agent/releases/tags/v<version>). Bump
+# the version and both checksums together. Keys are ansible_facts
+# ['architecture'] values.
+wsl_manage_ssh_agent_bridge: true
+wsl_ssh_agent_version: "0.9.7"
+wsl_ssh_agent_assets:
+  x86_64:
+    name: wsl2-ssh-agent
+    sha256: "281c64f6079598de1a455292d533f3ae21837980a3d3012074bc14ad695325d8"
+  aarch64:
+    name: wsl2-ssh-agent-arm64
+    sha256: "e9cb0347a72ca68a511e48779080b80a22af1bf670e5a52c9f35f95951ce5221"
+wsl_ssh_agent_bin_dir: "{{ ansible_facts['env']['HOME'] }}/.local/bin"
+
 # ── distro setup: /etc/wsl.conf ──────────────────────────────────────────────
 # No legacy script in wsl/ manages /etc/wsl.conf today (bootstrap.ps1 only
 # gets as far as invoking wsl --install; nothing on the Linux side ever wrote
