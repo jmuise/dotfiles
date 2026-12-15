@@ -15,9 +15,10 @@ no-op (one `set_fact`, one `debug`, nothing else).
 | Windows OpenSSH agent relay (`wsl2-ssh-agent` binary; started by `shell/exports.sh`) | `tasks/ssh_agent_bridge.yml` | n/a (new) | yes — WSL, real host: install, idempotent re-run, `ssh-add -l` lists Windows-side keys, key-only login to a LAN host |
 | `/etc/wsl.conf` (systemd) | `tasks/distro.yml` | n/a (new; no legacy equivalent); opt-in, `null` by default | yes — `--check --diff` only (root op; see "Verifying on a real WSL host") |
 
-`wsl/install-apt-packages.sh`, `wsl/bootstrap.ps1`, `wsl/detect-state.ps1`,
+`wsl/bootstrap.ps1`, `wsl/detect-state.ps1`,
 `wsl/.wslconfig.template` and `wsl/.wslconfig.local.example` are **not**
-ported by this role — see "Out of role scope" below.
+ported by this role (`wsl/install-apt-packages.sh` was deleted in #68;
+`provision/roles/packages` replaced it) — see "Out of role scope" below.
 
 ## WSL detection
 
@@ -184,9 +185,6 @@ distro, before one is even guaranteed to exist:
   It's already installed by `install.ps1` (lines ~439-471) from Windows,
   where it has to run, and taking effect requires `wsl --shutdown` from
   Windows — nothing a role running inside one distro could do anyway.
-- **`wsl/install-apt-packages.sh`** — superseded by `provision/roles/packages`
-  (issue #41), not by this role; see the retirement proposal in the PR body
-  for issue #68's disposition.
 - **`wsl/bootstrap.ps1`'s own orchestration** (calling `migrate-gitconfig-credential.sh`
   and `bridge-gcm.sh` from PowerShell, then chaining into
   `bootstrap/bootstrap.sh` and `install.sh`) — the *logic* those two scripts
