@@ -28,7 +28,7 @@ at all:
 | Profile   | What it means                                                                                                                                                    |
 |-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `bare`    | Shell, git, nvim (**without** `copilot.lua`), tmux, starship, yazi, lazygit, editors, macros. No AI config directories, no AI npm globals.                          |
-| `inline`  | `bare` **plus** editor completion plugins (`copilot.lua`, VS Code inline suggestions) and the one-shot `claude` / `copilot` CLIs. No agent roster, no `~/.claude/agents`, no skills, no MCP, no orchestrator. |
+| `inline`  | `bare` **plus** editor completion plugins (`copilot.lua`, VS Code inline suggestions) and the one-shot `claude` CLI. No agent roster, no `~/.claude/agents`, no skills, no MCP, no orchestrator. |
 | `agentic` | Everything the repo ships today. The full agent roster, skills, hooks, MCP, orchestrator.                                                                          |
 
 The nesting is a subset relation on *capabilities*:

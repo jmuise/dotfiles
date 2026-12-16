@@ -1,6 +1,6 @@
 ---
 name: dotfiles-commit-protocol
-description: Use whenever staging, committing, or pushing a change to the dotfiles repo itself (~/code/dotfiles) — as opposed to an ordinary project repo. Load before running git add/commit/push there, or when delegating or receiving a task that edits shell config, git config, secrets/, or global Claude/Kilo config under this repo.
+description: Use whenever staging, committing, or pushing a change to the dotfiles repo itself (~/code/dotfiles) — as opposed to an ordinary project repo. Load before running git add/commit/push there, or when delegating or receiving a task that edits shell config, git config, secrets/, or global Claude config under this repo.
 ---
 
 # Dotfiles commit protocol
@@ -13,7 +13,7 @@ The dotfiles repo is the Captain's own machine config: shell init, credential-he
 2. **Independent security review before commit — no exceptions.** Every dotfiles change goes through a `security-officer` review before it's committed or pushed, including changes you're confident about, including changes you made yourself. Wait for the verdict; don't commit speculatively and fix up after.
 3. **Push only your feature branch, never `main`** (branch protection rejects a direct push anyway), and never force-push it. Never rebase or stash over uncommitted work that isn't yours.
 3a. **Working from a git worktree is fine, and preferred when the primary checkout has someone else's uncommitted work.** Push the feature branch from the worktree and open the PR from there. (This repo sets `worktree.baseRef: "head"` in its own `.claude/settings.json`, so a fresh worktree forks from the primary checkout's real tip rather than possibly-stale `origin/main`.)
-4. **No AI-attribution or promotional lines** — no `Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" footer, no claude.com link, in the commit message or in any file the commit touches. Under Claude Code, `hooks/block-ai-attribution.sh` catches this mechanically; under GitHub Copilot CLI that hook is not ported and the only mechanical backstop is `"includeCoAuthoredBy": false` in `copilot/settings.json`, which suppresses the trailer specifically and nothing else — attribution in file contents is unguarded there. Either way, treat the backstop as a backstop, not a reason to skip checking your own text.
+4. **No AI-attribution or promotional lines** — no `Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" footer, no claude.com link, in the commit message or in any file the commit touches. `hooks/block-ai-attribution.sh` catches this mechanically; treat it as a backstop, not a reason to skip checking your own text.
 5. **Report every dotfiles PR with its link, head SHA and rationale.**
 6. **No `Closes #N` / `Fixes #N` / `Resolves #N` in a PR body unless you deliberately want that issue closed on merge.** The Captain merges fast; a body edited after merge is too late. Use `Part of #N` / `Relates to #N` otherwise, and get the body right before handoff.
 

@@ -23,7 +23,10 @@ jobs:
   # against a throwaway scratch copy -- see that file's docstring) to
   # regression-test the AI-profile gate's tri-state (invalid profile =
   # leave-alone, not a silent unlink) fixed as part of PR #64's security
-  # review; tests/test_dotfiles_cli.py, which does the same for the
+  # review; tests/test_install_stale_links.py, the same kind of real
+  # install.py run against a scratch $HOME, proving the one-time cleanup of
+  # symlinks into the removed kilo/ and copilot/ dirs touches nothing else;
+  # tests/test_dotfiles_cli.py, which does the same for the
   # `dotfiles profile` CLI added in #40 (tools/dotfiles.py) -- invalid-name
   # rejection, the ancestor-symlink warn+skip, atomic write, --dry-run, and
   # the Ansible hand-off, all against real subprocess runs in a sandbox
@@ -39,8 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: python -m py_compile install.py roster/*.py
-        run: python3 -m py_compile install.py roster/render.py roster/targets.py
+      - name: python -m py_compile install.py
+        run: python3 -m py_compile install.py
 
       - name: python -m py_compile legacy/provision_legacy.py
         run: python3 -m py_compile legacy/provision_legacy.py
@@ -59,6 +62,9 @@ jobs:
 
       - name: python3 tests/test_install_ai_gate.py (AI-gate tri-state regression)
         run: python3 tests/test_install_ai_gate.py -v
+
+      - name: python3 tests/test_install_stale_links.py (one-time stale Kilo/Copilot link cleanup)
+        run: python3 tests/test_install_stale_links.py -v
 
       - name: python3 tests/test_dotfiles_cli.py (dotfiles profile CLI)
         run: python3 tests/test_dotfiles_cli.py -v
@@ -99,35 +105,20 @@ jobs:
 
   # Invariant gate: this job name is a required status check under branch
   # protection, so it keeps its old name (`agent-spine-drift`) even though
-  # spine-comparison-by-marker is gone — renaming it would block every PR
-  # until someone updated the branch-protection setting by hand.
+  # it no longer compares anything to a generated spine -- renaming it would
+  # block every PR until someone updated the branch-protection setting by
+  # hand.
   #
-  # Two independent checks now live here:
-  #   - `make roster-check` (roster/render.py --check) regenerates every
-  #     agent-definition file from roster/templates/*.md.j2 and diffs
-  #     against what's committed. This is what "spine drift" means today:
-  #     not two hand-maintained copies disagreeing, but a generated file
-  #     that no longer matches its own template.
-  #   - hooks/pre-commit, which still carries the ABSOLUTE RULE (never-merge)
-  #     invariant check, independent of generation (see that file's header
-  #     for why). It reads the git index via `git show :<path>`, which on a
-  #     fresh checkout is identical to HEAD, so the hook runs unmodified here
-  #     with no staging step.
+  # It runs hooks/pre-commit, which carries the ABSOLUTE RULE (never-merge)
+  # invariant check over the hand-maintained claude/agents/*.md (see that
+  # file's header). It reads the git index via `git show :<path>`, which on a
+  # fresh checkout is identical to HEAD, so the hook runs unmodified here
+  # with no staging step.
   agent-spine-drift:
     name: agent-spine-drift
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-
-      - name: pip install -r roster/requirements.txt
-        run: pip install -r roster/requirements.txt
-
-      - name: make roster-check (regenerated roster matches committed files)
-        run: make roster-check
 
       - name: hooks/pre-commit (never-merge invariant)
         run: |

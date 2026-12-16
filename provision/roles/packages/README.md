@@ -2,8 +2,8 @@
 
 Installs OS packages from the repo's existing manifests, the binary/CLI
 tools that aren't apt-packaged (starship, neovim, lazygit, yazi,
-devcontainer CLI), profile-gated AI CLIs (Claude Code, Copilot CLI, Kilo
-Code CLI, rtk), and the Windows Scoop/winget package sets. Keeps **no
+devcontainer CLI), profile-gated AI CLIs (Claude Code, rtk), and the Windows
+Scoop/winget package sets. Keeps **no
 package list of its own** — the manifests at the repo root stay the single
 source of truth.
 
@@ -16,7 +16,7 @@ source of truth.
 | Debian    | `tasks/starship.yml`, `neovim.yml`, `lazygit.yml`, `yazi.yml` | (unpinned upstream GitHub releases) | yes — real run + idempotent re-run + `--check --diff`, trixie & bookworm |
 | (any, non-Windows) | `tasks/devcontainer_cli.yml`              | pinned in `defaults/main.yml`   | yes — real run + idempotent re-run + `--check --diff`          |
 | Windows   | `tasks/windows.yml`                               | `packages/scoop.txt`, `packages/winget.txt` | **no** — written, never executed (no Windows host reachable, WinRM not enabled) |
-| (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `claude`/`copilot`/`kilo`/`rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` |
+| (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `claude`/`rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` |
 
 Every "yes" row above was verified with: a real `-e profile=agentic` run,
 a real `-e profile=bare` run (AI CLIs absent, everything else present), an
@@ -32,15 +32,14 @@ system (#41)" below for what that surfaced and fixed.
 `site.yml` sets from the shared profile reader (`profile/profile.py`). So:
 
 - `profile=bare` → OS packages + binary tools only, no AI CLIs
-- `profile=inline` / `profile=agentic` → the above + `claude` + `copilot` +
-  `kilo` + `rtk`
+- `profile=inline` / `profile=agentic` → the above + `claude` + `rtk`
 
 This is a **deliberate behaviour change from legacy**:
-`legacy/provision_legacy.py` installs Kilo/Copilot/rtk unconditionally
-(gated only on "not Windows"), with no profile awareness at all. This
-role's brief (#41, epic #35) requires AI CLIs to stay gated on
-`profile != bare`, so Kilo and rtk join Copilot under that same gate here,
-rather than reproducing legacy's ungated behaviour verbatim. Everything
+`legacy/provision_legacy.py` installs rtk unconditionally (gated only on
+"not Windows"), with no profile awareness at all. This role's brief (#41,
+epic #35) requires AI CLIs to stay gated on `profile != bare`, so rtk joins
+Claude Code under that gate here, rather than reproducing legacy's ungated
+behaviour verbatim. Everything
 else in this role (apt/scoop/winget packages, starship, neovim,
 lazygit, yazi, devcontainer CLI, delta) is **not** profile-gated, matching
 legacy exactly.
@@ -52,8 +51,6 @@ legacy exactly.
 | `packages_apt_become`                | `true`    | set `false` to dry-run without passwordless sudo               |
 | `packages_apt_update_cache`          | `true`    | set `false` to dry-run without root                             |
 | `packages_apt_exclude`               | `[]`      | apt.txt entries this host sources elsewhere (e.g. `nodejs`/`npm` via nvm) |
-| `packages_copilot_cli_version`       | pinned    | **now the source of truth** — was `COPILOT_CLI_VERSION` in legacy |
-| `packages_kilo_cli_version`          | pinned    | **now the source of truth** — was `KILO_CLI_VERSION` in legacy |
 | `packages_devcontainers_cli_version` | pinned    | **now the source of truth** — was `DEVCONTAINERS_CLI_VERSION` in legacy |
 | `packages_rtk_version` / `packages_rtk_installer_sha` | pinned | **now the source of truth** — was `RTK_VERSION` / `RTK_INSTALLER_SHA` in legacy |
 | `packages_delta_version` / `packages_delta_sha256_x86_64` / `packages_delta_sha256_arm64` | pinned | **now the source of truth** — was `DELTA_VERSION` / `DELTA_SHA256_*` in `git/ensure-delta.sh` |
@@ -165,7 +162,7 @@ legacy's `is_devcontainer()` block when applied to a devcontainer-like
 target: `tasks/apt.yml` already installs `gh` (already in `packages/apt.txt`),
 `tasks/delta.yml`'s apt-availability fallback covers the same gap
 `git/ensure-delta.sh` was written for, and `tasks/ai_clis.yml` installs
-claude/copilot/kilo/rtk regardless of container-ness. What legacy's
+claude/rtk regardless of container-ness. What legacy's
 `is_devcontainer()` block does that this role does **not** yet reproduce is
 the credential-forwarding checks and onboarding pre-configuration — that's
 `secrets` (#44) territory, not `packages`.

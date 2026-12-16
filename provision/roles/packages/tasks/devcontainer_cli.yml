@@ -15,10 +15,9 @@
   check_mode: false
 
 # community.general.npm hard-requires the npm executable to exist, even
-# under --check -- see ai_clis.yml's comment on the same pattern. On a truly
-# fresh box, apt.yml's nodejs/npm install is only *simulated* under --check,
-# so probe first and preview instead of invoking npm when it's not really
-# there.
+# under --check. On a truly fresh box, apt.yml's nodejs/npm install is only
+# *simulated* under --check, so probe first and preview instead of invoking
+# npm when it's not really there.
 - name: Check whether npm is available
   ansible.builtin.command: sh -c 'command -v npm'
   register: _packages_devcontainer_npm_present

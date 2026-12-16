@@ -3,12 +3,11 @@
 
 Guards against the security-review finding on PR #64 (issue #39's linker
 slim-down): an invalid profile file used to collapse to the SAME behaviour
-as an explicit `bare` at every gated call site (apply_gated_links() and the
-direct unlink_gated() call guarding ~/.copilot/settings.json), because
+as an explicit `bare` at every gated call site (apply_gated_links()), because
 AI_ENABLED was a plain bool (False for both "explicitly off" and "error,
 unknown"). With pre-existing AI symlinks already on disk, writing an invalid
 value (e.g. "full") to the profile file and re-running install.py for real
-UNLINKED all of them -- including ~/.claude/hooks and ~/.copilot/hooks, the
+UNLINKED all of them -- including ~/.claude/hooks, the
 devcontainer guard hooks -- while printing a message that claimed the
 opposite ("leaving whatever is currently there untouched"). The fix makes
 resolve_ai_gate() return a genuine tri-state (True/False/None) so an invalid
@@ -109,7 +108,7 @@ class InvalidProfileLeavesAiLinksAloneTest(unittest.TestCase):
             ["find", str(self.home), "-type", "l"],
             capture_output=True, text=True, check=True,
         ).stdout
-        gated = ("/.claude/", "/.config/kilo/", "/.copilot/")
+        gated = ("/.claude/",)
         return sorted(line for line in out.splitlines() if any(g in line for g in gated))
 
     def test_invalid_profile_leaves_existing_ai_links_untouched(self):

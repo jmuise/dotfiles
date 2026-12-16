@@ -80,7 +80,7 @@ Strictly nested — each tier is a superset of the one before:
 | Profile   | Adds                                          |
 | --------- | -------------------------------------------- |
 | `bare`    | shell + CLI toolchain from `packages/apt.txt` (no AI tooling) |
-| `inline`  | `bare` + AI CLIs (`claude`, `copilot`)       |
+| `inline`  | `bare` + AI CLIs (`claude`)                 |
 | `agentic` | `inline` + (future: local agent runtime bits) |
 
 ## Source of truth

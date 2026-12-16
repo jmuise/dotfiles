@@ -29,7 +29,7 @@ dir="$(cd -- "$dir" && pwd)"
 
 if ! command -v devcontainer >/dev/null 2>&1; then
   echo "sp: devcontainer CLI not found. Install it with: npm install -g @devcontainers/cli" >&2
-  echo "sp: (or re-run the dotfiles installer — it installs this alongside kilo/copilot)" >&2
+  echo "sp: (or re-run the dotfiles installer — it installs this)" >&2
   exit 1
 fi
 

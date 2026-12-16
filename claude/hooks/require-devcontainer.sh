@@ -62,8 +62,7 @@ set -Eeuo pipefail
 # and the exit code is 2 either way, so the duplication is left alone.
 trap 'echo "BLOCKED by claude/hooks/require-devcontainer.sh: the guard itself failed unexpectedly near line $LINENO, so this call is refused rather than silently allowed. This is a bug in the hook, not in your command -- report it to the Captain." >&2; exit 2' ERR
 
-# Pin the C locale, exactly as copilot/hooks/require-devcontainer.sh does and for
-# the same reason: the command-size ceiling below is enforced with `${#command}`,
+# Pin the C locale: the command-size ceiling below is enforced with `${#command}`,
 # and under a UTF-8 locale that counts CHARACTERS, so an all-multibyte command
 # could carry several times the byte budget the check reports and undercount its
 # way past the ceiling into the super-linear segment loop. In the C locale
@@ -115,9 +114,9 @@ done
 
 block() {
   echo "BLOCKED by claude/hooks/require-devcontainer.sh: $1" >&2
-  # agent_type (parsed above, hardcoded as "kilo"/"copilot" by those shims) is
-  # available here if a future tool-specific message is ever wanted -- that
-  # would be a `case "$agent_type"` in this function, not an interface change.
+  # agent_type (parsed above) is available here if a future agent-specific
+  # message is ever wanted -- that would be a `case "$agent_type"` in this
+  # function, not an interface change.
   echo "This session is not running inside the devcontainer for the project at $project_root, so it may not edit its files or run project commands against it. Getting containerized means relaunching the session inside the container; no worker can arrange that for itself mid-task, and host-side work is never the substitute. If the project has no .devcontainer/ yet, retrofitting one needs the Captain's confirmation first; if it has one and this session simply isn't in it, the session needs relaunching inside it. Route that through whatever provisioning path this CLI has -- and if it has none, stop and tell the Captain rather than working around it. The \`devcontainer-first\` skill holds the full decision tree. (Agent: \"$agent_type\")" >&2
   exit 2
 }
@@ -221,8 +220,7 @@ command=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
 # that trips first and the timeout is never reached. ${#command} is a BYTE count
 # here only because of the `export LC_ALL=C` at the top of this file; under a
 # UTF-8 locale it would count characters and a multibyte command could undercount
-# its way past the ceiling. Mirrors MAX_PAYLOAD_BYTES in
-# copilot/hooks/require-devcontainer.sh.
+# its way past the ceiling.
 if [ "${#command}" -gt 65536 ]; then
   block "the Bash command is ${#command} bytes, over the 65536-byte (64 KB) ceiling this guard will inspect on the host. A command that large risks running the guard past its hook timeout, and a timed-out hook does not block -- so it is refused here instead. Split it into smaller commands, or run it inside the container."
 fi

@@ -1,44 +1,24 @@
 #!/usr/bin/env bash
 # Protected-invariant guard for the never-merge boundary that every
-# PR-driving/orchestrating agent definition carries, across every CLI copy
-# (Claude, Kilo, Copilot, ...).
+# PR-driving/orchestrating agent definition carries.
 #
-# This USED TO also guard "spine" drift — the requirement that everything
-# outside a `<!-- PER-TOOL:BEGIN label --> ... <!-- PER-TOOL:END label -->`
-# region stay byte-identical across every guarded file. That mechanism is
-# retired: the guarded files are now *generated* from roster/templates/ (see
-# roster/render.py), so there is nothing to drift apart — `make roster-check`
-# (wired into CI as the `agent-spine-drift` job, same name as before so
-# branch protection's required check doesn't need updating) regenerates them
-# and diffs against what's committed. `tools/sync-agent.sh`, the marker
-# structural-integrity checker, the pinned per-tool label set, and the
-# degenerate-spine backstop all went with it — see git history if you need
-# the old mechanism's reasoning.
+# claude/agents/*.md are the hand-maintained source of truth for the agent
+# roster (Claude Code is the only supported CLI). Nothing generates them, so
+# nothing else checks that a hand-edit hasn't weakened a never-merge
+# paragraph; this hook does, on every commit regardless of what it touches,
+# and CI re-runs it as the `agent-spine-drift` job (a required status check
+# under branch protection, which is why the job keeps that name).
 #
-# What's left, and still runs on every commit regardless of what it touches:
-# the never-merge invariant below. It is independent of the generation
-# mechanism on purpose. Even though the roster's templates are now the
-# source of truth for these files' *content*, a hand-edit to a generated
-# file (bypassing `make roster`) or a bad template edit could still alter a
-# never-merge paragraph on its way to being committed, and this check catches
-# that at commit time rather than waiting for CI.
+# Two mechanisms, deliberately kept pure bash (no Python/Jinja2 dependency,
+# since this runs on every commit):
 #
-# Coverage: this used to guard only number-one's three copies. Generation
-# means a single template edit now changes every rendered copy of a role at
-# once, so the same risk (a bad edit silently weakening a never-merge
-# sentence) now applies to every role that carries one, not just number-one.
-# Two mechanisms cover that, deliberately kept pure bash (no Python/Jinja2
-# dependency, since this runs on every commit regardless of whether the
-# roster is touched):
-#
-#   1. Derived heading scan: every file under claude/agents/, kilo/.kilo/agents/
-#      or copilot/agents/ that contains the "## ABSOLUTE RULE — NEVER MERGE"
-#      heading, byte-for-byte, must also contain that role's required
-#      sentences in that section. This is *derived* (a plain grep across the
-#      three roster directories, not a maintained list) specifically so a
-#      new agent that adopts the heading can't silently fall outside the
-#      check — it starts failing the moment it exists, forcing whoever adds
-#      it to also add its required sentences below (see
+#   1. Derived heading scan: every file under claude/agents/ that contains
+#      the "## ABSOLUTE RULE — NEVER MERGE" heading, byte-for-byte, must also
+#      contain that role's required sentences in that section. This is
+#      *derived* (a plain scan of the tracked files, not a maintained list)
+#      specifically so a new agent that adopts the heading can't silently
+#      fall outside the check — it starts failing the moment it exists,
+#      forcing whoever adds it to also add its required sentences below (see
 #      required_heading_sentences_for).
 #   2. Pinned regression backstop: a fixed list of files known today to
 #      carry a never-merge invariant — either the heading form above, or a
@@ -66,24 +46,17 @@ fi
 
 cd "$(git rev-parse --show-toplevel)"
 
-# One entry per generated file number-one's own three-copy co-presence
-# invariant is checked in. Kept as its own list (rather than deriving it
-# from roster/targets.py) so this hook has no dependency on Python/Jinja2
-# being installed — it is pure bash, and it runs on every commit, not just
-# ones that touch the roster.
+# The files number-one's own existence invariant is checked in: they must be
+# present in the index.
 NUMBER_ONE_GUARDED_FILES=(
   "claude/agents/number-one.md"
-  "kilo/.kilo/agents/number-one.md"
-  "copilot/agents/number-one.agent.md"
 )
 
-# Every directory the roster renders generated agent-definition files into.
-# The derived heading scan below walks exactly these, so a new (role, tool)
-# target automatically falls under it without this hook needing an update.
+# Every directory holding agent-definition files. The derived heading scan
+# below walks exactly these, so a new agent automatically falls under it
+# without this hook needing an update.
 ROSTER_DIRS=(
   "claude/agents"
-  "kilo/.kilo/agents"
-  "copilot/agents"
 )
 
 ABSOLUTE_RULE_HEADING='## ABSOLUTE RULE — NEVER MERGE'
@@ -101,12 +74,8 @@ ABSOLUTE_RULE_HEADING='## ABSOLUTE RULE — NEVER MERGE'
 # self-update when someone edits the file it's meant to be checking.
 PINNED_NEVER_MERGE_FILES=(
   "claude/agents/number-one.md:heading"
-  "kilo/.kilo/agents/number-one.md:heading"
-  "copilot/agents/number-one.agent.md:heading"
   "claude/agents/implementation-engineer.md:heading"
-  "copilot/agents/implementation-engineer.agent.md:heading"
   "claude/agents/duty-officer.md:paragraph"
-  "copilot/agents/duty-officer.agent.md:paragraph"
 )
 
 # --- required sentences, by role (and, where wording legitimately differs
@@ -121,8 +90,7 @@ PINNED_NEVER_MERGE_FILES=(
 #
 # If you are deliberately rewording a never-merge directive with the
 # Captain's sign-off, update the matching constants below (and the
-# matching roster/templates/*.md.j2) in the same commit as the
-# agent-definition edit. If you are adding a new role's never-merge
+# agent-definition) in the same commit as the agent-definition edit. If you are adding a new role's never-merge
 # heading, add its required sentences here in the same commit — the
 # derived scan below will otherwise fail the build the moment the heading
 # exists, by design.
@@ -133,20 +101,16 @@ NUMBER_ONE_SENTENCES=(
   'Every PR'\''s terminal state under your management is "pushed, current, CI-green, and awaiting human review" — full stop.'
 )
 
-# Common to both implementation-engineer tool variants.
+# Common to every implementation-engineer variant.
 IMPLEMENTATION_ENGINEER_COMMON_SENTENCES=(
   'Never run `gh pr merge`, never `git merge` into a protected branch to close out a PR, never push directly to `main`/`master`, never enable auto-merge, and never use `gh api` or raw REST calls to achieve any of those.'
   'The terminal state of your work is **"pushed, current, CI-green, and awaiting human review"** — full stop. Hand off explicitly and stop there.'
 )
-# Claude's copy names the enforcing mechanism (a PreToolUse hook); Copilot
-# has no equivalent hook to name, so its wording is legitimately different
-# here rather than weaker.
+# Claude's copy names the enforcing mechanism (a PreToolUse hook).
 IMPLEMENTATION_ENGINEER_CLAUDE_SENTENCE='This is a hard boundary enforced by a `PreToolUse` hook that will block the command and report the attempt; do not attempt to route around it.'
-IMPLEMENTATION_ENGINEER_COPILOT_SENTENCE='This is an absolute boundary; do not attempt to route around it.'
 
 # duty-officer has no dedicated "## ABSOLUTE RULE" heading — its never-merge
-# text is an inline paragraph under "## Scope" — but the sentences are
-# identical across both its tool variants.
+# text is an inline paragraph under "## Scope".
 DUTY_OFFICER_SENTENCES=(
   'You never edit code, never write files, never commit, never push, never merge.'
   'Never run `gh pr merge`, `git merge` into a protected branch (`main`, `master`, or similarly protected), or any other destructive or state-changing git/gh operation (`git push`, `git reset --hard`, `git clean -f`, `gh pr close`, force operations, etc.). If asked to run one, refuse and report that it'\''s out of scope for a read-only role.'
@@ -189,10 +153,8 @@ extract_absolute_rule_section() {
   '
 }
 
-# Derive (role, tool) from a roster output path. Role is the basename with
-# its tool-specific extension stripped; tool is the top-level directory.
-# This mirrors roster/targets.py's own naming convention without depending
-# on it (see the ROSTER_DIRS comment above for why this stays derived).
+# Derive (role, tool) from an agent-definition path. Role is the basename
+# with its extension stripped; tool is the top-level directory.
 role_for_path() {
   local base
   base=$(basename "$1")
@@ -206,8 +168,6 @@ role_for_path() {
 tool_for_path() {
   case "$1" in
     claude/*)  echo "claude" ;;
-    kilo/*)    echo "kilo" ;;
-    copilot/*) echo "copilot" ;;
     *)         return 1 ;;
   esac
 }
@@ -229,7 +189,6 @@ required_heading_sentences_for() {
       printf '%s\n' "${IMPLEMENTATION_ENGINEER_COMMON_SENTENCES[@]}"
       case "$tool" in
         claude)  printf '%s\n' "$IMPLEMENTATION_ENGINEER_CLAUDE_SENTENCE" ;;
-        copilot) printf '%s\n' "$IMPLEMENTATION_ENGINEER_COPILOT_SENTENCE" ;;
         *)
           echo "✖ agent-definition invariant guard: $file carries the ABSOLUTE RULE heading" >&2
           echo "  for role 'implementation-engineer' under an unrecognized tool ('$tool')." >&2
@@ -271,14 +230,14 @@ check_required_sentences() {
   return "$ok"
 }
 
-# --- 1. number-one's own three-copy co-presence invariant ---------------
+# --- 1. number-one must exist in the index ------------------------------
 
 declare -A number_one_body_of
 missing=0
 for f in "${NUMBER_ONE_GUARDED_FILES[@]}"; do
   if ! content=$(read_staged "$f"); then
     echo "✖ agent-definition invariant guard: $f is missing from the index (deleted or never added)." >&2
-    echo "  All of: ${NUMBER_ONE_GUARDED_FILES[*]} must exist together." >&2
+    echo "  All of: ${NUMBER_ONE_GUARDED_FILES[*]} must exist." >&2
     echo "  If retiring one of them is intentional, update NUMBER_ONE_GUARDED_FILES in hooks/pre-commit too." >&2
     missing=1
     continue

@@ -109,7 +109,7 @@ class DotfilesCliTestBase(unittest.TestCase):
             ["find", str(self.home), "-type", "l"],
             capture_output=True, text=True, check=True,
         ).stdout
-        gated = ("/.claude/", "/.config/kilo/", "/.copilot/")
+        gated = ("/.claude/",)
         return sorted(line for line in out.splitlines() if any(g in line for g in gated))
 
 
