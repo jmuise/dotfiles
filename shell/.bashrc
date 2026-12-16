@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # .bashrc — interactive bash config
 # Sourced for interactive non-login shells
 # (login shells source .bash_profile which sources this)
@@ -29,6 +30,7 @@ elif [[ -f /etc/bash_completion ]]; then
 fi
 
 # fzf key bindings
+# shellcheck source=/dev/null
 [[ -f ~/.fzf.bash ]] && source ~/.fzf.bash
 
 # Prompt — use starship if available, else a minimal fallback
