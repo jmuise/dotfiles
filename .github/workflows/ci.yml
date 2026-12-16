@@ -156,3 +156,40 @@ jobs:
             claude/hooks/block-ai-attribution.sh \
             claude/hooks/block-pr-merge.sh \
             claude/hooks/require-devcontainer.sh
+
+  # Ansible gate for provision/ (issue #56): nothing else in this workflow
+  # inspects Ansible content. Syntax check + ansible-lint at the `production`
+  # profile (the strictest) -- deliberately NOT a `--check` run, which would
+  # depend on python3-apt and hosted-runner package state and give noise, not
+  # signal. Tool and collection versions are pinned exactly (collections in
+  # provision/requirements.yml) so a new upstream lint rule cannot turn the
+  # gate red without a PR that bumps the pin. Adding this job does not make it
+  # a required check; that is a branch-protection setting.
+  ansible:
+    name: ansible
+    runs-on: ubuntu-latest
+    # Run from provision/ so Ansible picks up provision/ansible.cfg from the
+    # cwd (it is NOT read when run from the repo root) and its relative
+    # `inventory` / `roles_path` resolve. The checkout is not world-writable,
+    # so the cfg is not ignored.
+    defaults:
+      run:
+        working-directory: provision
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: pip install pinned ansible-core and ansible-lint
+        run: python -m pip install ansible-core==2.22.1 ansible-lint==26.11.1
+
+      - name: ansible-galaxy collection install (pinned)
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: ansible-playbook site.yml --syntax-check
+        run: ansible-playbook site.yml --syntax-check
+
+      - name: ansible-lint --profile production .
+        run: ansible-lint --profile production .
