@@ -1,0 +1,15 @@
+---
+# Ansible collections used by the provision/ roles. Pinned exactly so the CI
+# `ansible` job (.github/workflows/ci.yml) is reproducible; bump deliberately.
+# ansible.builtin ships with ansible-core and is not listed here.
+collections:
+  - name: community.general
+    version: 14.1.0
+  - name: community.windows
+    version: 3.3.0
+  - name: ansible.windows
+    version: 3.9.2
+  # Transitive dependency of community.general; pinned so the install is
+  # fully reproducible rather than resolved to latest at run time.
+  - name: community.library_inventory_filtering_v1
+    version: 1.1.5
