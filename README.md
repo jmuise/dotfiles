@@ -146,7 +146,9 @@ In every case tested the global guardrail hooks still fired and still blocked, i
 
 ### `claude` on native Windows → WSL
 
-The Claude Code install that's actually kept current lives **inside WSL**. So
+The Claude Code install that's actually kept current lives **inside WSL**
+(installed from Anthropic's signed apt repo, key fingerprint pinned — no
+`curl | bash`; apt installs don't self-update, so upgrade with `apt upgrade`). So
 that muscle memory still works from the Windows side, `powershell/profile.ps1`
 defines a `claude` **function** that starts a session inside Debian, in the
 translated working directory (`C:\Users\you\code\foo` →

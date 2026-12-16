@@ -69,7 +69,7 @@ packages_devcontainers_cli_version: "0.89.0"
 #     checksums.txt before extracting.
 #   * Residual risk: a compromised release could ship a matching tarball +
 #     checksums. Accepted here — already stricter than the repo's other
-#     `curl | sh` installs (starship, Claude Code), which pin nothing.
+#     `curl | sh` installs (starship), which pin nothing.
 # Bump both together: pick the `vX.Y.Z` stable tag from
 # https://github.com/rtk-ai/rtk/releases/latest (not a `dev-*-rc`
 # pre-release), set packages_rtk_installer_sha to the commit it points at.
@@ -77,9 +77,26 @@ packages_rtk_version: "v0.47.0"
 packages_rtk_installer_sha: "34fe2553192aef5f6ca19944cb52a272a5294c27"
 packages_rtk_installer_url: "https://raw.githubusercontent.com/rtk-ai/rtk/{{ packages_rtk_installer_sha }}/install.sh"
 
-# Claude Code has no pinned version in legacy (it self-updates from the
-# tarball installer); the role only ensures it is present.
-packages_claude_installer_url: "https://claude.ai/install.sh"
+# ── Claude Code: Anthropic's signed apt repository (#58) ─────────────────────
+# Replaces `curl https://claude.ai/install.sh | bash`. Docs:
+# https://code.claude.com/docs/en/setup . Trust model: the repo's signing key
+# is downloaded to a temp dir, its primary-key fingerprint is checked against
+# packages_claude_apt_key_fingerprint BEFORE it is installed under
+# /etc/apt/keyrings or referenced by a source (tasks/claude_code_apt.yml), and
+# the source uses signed-by so only that key can vouch for it. apt installs do
+# NOT self-update: upgrade with `apt upgrade` (or re-run this role).
+# KEEP IN SYNC with CLAUDE_APT_* in legacy/provision_legacy.py.
+# Architectures published upstream: amd64, arm64 (the role skips others).
+packages_claude_apt_key_url: "https://downloads.claude.ai/keys/claude-code.asc"
+# OpenPGP v4 primary-key fingerprint of "Anthropic Claude Code Release Signing
+# <security@anthropic.com>" (verified against the live key, 2026-12).
+packages_claude_apt_key_fingerprint: "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+packages_claude_apt_key_path: /etc/apt/keyrings/claude-code.asc
+packages_claude_apt_repo_url: "https://downloads.claude.ai/claude-code/apt/stable"
+packages_claude_apt_suite: stable
+packages_claude_apt_component: main
+packages_claude_apt_source_path: /etc/apt/sources.list.d/claude-code.list
+packages_claude_apt_package: claude-code
 
 # ── delta bookworm fallback (#67) ────────────────────────────────────────────
 # git-delta is not apt-installable on Debian 12 (bookworm) -- see tasks/delta.yml.

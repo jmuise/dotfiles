@@ -88,12 +88,28 @@ DEVCONTAINERS_CLI_VERSION = "0.89.0"
 #     7c0175d867f96c4f8f788479af82ca8f0990ea944226268834d224a525186fb7).
 #   * Residual risk: a compromised release could ship a matching tarball +
 #     checksums. Accepted here — this is already stricter than the repo's
-#     other `curl | sh` installs (starship, Claude Code), which pin nothing.
+#     other `curl | sh` installs (starship), which pin nothing.
 # Bump both together: pick the `vX.Y.Z` stable tag from
 # https://github.com/rtk-ai/rtk/releases/latest (not a `dev-*-rc` pre-release),
 # set RTK_INSTALLER_SHA to the commit it points at, and refresh the hashes above.
 RTK_VERSION = "v0.47.0"
 RTK_INSTALLER_SHA = "34fe2553192aef5f6ca19944cb52a272a5294c27"
+
+# Claude Code — Anthropic's signed apt repository (#58; replaces the old
+# `curl https://claude.ai/install.sh | bash`). The key is downloaded to a temp
+# dir and its primary-key fingerprint checked against CLAUDE_APT_KEY_FINGERPRINT
+# BEFORE it is installed under /etc/apt/keyrings or referenced by the source.
+# KEEP IN SYNC with packages_claude_apt_* in
+# provision/roles/packages/defaults/main.yml (the role is the source of truth).
+# apt installs do not self-update: upgrade with `apt upgrade`.
+CLAUDE_APT_KEY_URL = "https://downloads.claude.ai/keys/claude-code.asc"
+CLAUDE_APT_KEY_FINGERPRINT = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+CLAUDE_APT_KEY_PATH = "/etc/apt/keyrings/claude-code.asc"
+CLAUDE_APT_REPO_URL = "https://downloads.claude.ai/claude-code/apt/stable"
+CLAUDE_APT_SUITE = "stable"
+CLAUDE_APT_COMPONENT = "main"
+CLAUDE_APT_SOURCE_PATH = "/etc/apt/sources.list.d/claude-code.list"
+CLAUDE_APT_PACKAGE = "claude-code"
 
 # ── args ──────────────────────────────────────────────────────────────────────
 parser = argparse.ArgumentParser(add_help=False)
@@ -365,6 +381,105 @@ if not is_windows and not shutil.which("rtk"):
     else:
         warn(f"curl not found — skipping rtk install. Run: {_rtk_hint}")
 
+# ── Claude Code via signed apt repo (#58) ────────────────────────────────────
+def _claude_apt_installed():
+    r = subprocess.run(["dpkg-query", "-W", "-f=${Status}", CLAUDE_APT_PACKAGE],
+                       capture_output=True, text=True)
+    return r.returncode == 0 and "install ok installed" in r.stdout
+
+
+def _claude_key_fingerprints(gpg_colons):
+    """(pub_count, [primary fingerprints]) from `gpg --with-colons` output.
+    The `fpr` record right after each `pub` record is that primary key's."""
+    lines = gpg_colons.splitlines()
+    pubs = [i for i, ln in enumerate(lines) if ln.startswith("pub:")]
+    fprs = []
+    for i in pubs:
+        if i + 1 < len(lines) and lines[i + 1].startswith("fpr:"):
+            fprs.append(lines[i + 1].split(":")[9].upper())
+    return len(pubs), fprs
+
+
+def _claude_migrate_native_link():
+    """Remove ~/.local/bin/claude ONLY if it is a symlink resolving under
+    ~/.local/share/claude (the native installer's layout), and only once the
+    apt binary exists. Never a regular file or a foreign symlink. Leaves
+    ~/.local/share/claude and ~/.claude alone."""
+    link = HOME / ".local" / "bin" / "claude"
+    if not link.is_symlink() or not Path("/usr/bin/claude").exists():
+        return
+    base = Path(os.path.realpath(HOME / ".local" / "share" / "claude"))
+    target = Path(os.path.realpath(link))
+    if base in target.parents:
+        link.unlink()
+        success(f"Removed native-installer symlink {link} (it shadowed the apt claude)")
+        log(f"{HOME / '.local' / 'share' / 'claude'} left in place; delete it manually when ready")
+    else:
+        warn(f"{link} is a symlink outside ~/.local/share/claude -- left alone; it may shadow /usr/bin/claude")
+
+
+def install_claude_code_apt():
+    if DRY_RUN:
+        print(f"  would install {CLAUDE_APT_PACKAGE} from {CLAUDE_APT_REPO_URL} (signed apt repo)")
+        return
+    if _claude_apt_installed():
+        _claude_migrate_native_link()
+        return
+    if not shutil.which("apt-get"):
+        warn("Claude Code install skipped: no apt-get (the signed apt repo is the only supported route)")
+        return
+    if os.geteuid() == 0:
+        priv = []
+    elif shutil.which("sudo") and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
+        priv = ["sudo", "-n"]
+    else:
+        warn("Claude Code install skipped: not root and no passwordless sudo "
+             f"(run: sudo apt-get install {CLAUDE_APT_PACKAGE} after adding the repo; see README)")
+        return
+    log("Installing Claude Code from the signed apt repo...")
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+
+    def run(cmd, **kw):
+        return subprocess.run(priv + cmd, env=env, **kw)
+
+    if run(["apt-get", "update", "-qq"]).returncode != 0 or run(
+            ["apt-get", "install", "-y", "-qq", "--no-install-recommends", "gnupg", "ca-certificates"]
+    ).returncode != 0:
+        warn("Claude Code install skipped (could not install gnupg/ca-certificates; offline?)")
+        return
+    with tempfile.TemporaryDirectory(prefix="claude-key.") as tmp:
+        keyfile = Path(tmp) / "claude-code.asc"
+        try:
+            with urllib.request.urlopen(CLAUDE_APT_KEY_URL, timeout=60) as resp:
+                keyfile.write_bytes(resp.read())
+        except Exception as e:  # noqa: BLE001 -- any network failure = skip
+            warn(f"Claude Code install skipped (key download failed: {e})")
+            return
+        g = subprocess.run(["gpg", "--homedir", tmp, "--batch", "--show-keys", "--with-colons", str(keyfile)],
+                           capture_output=True, text=True)
+        n_pub, fprs = _claude_key_fingerprints(g.stdout) if g.returncode == 0 else (0, [])
+        if n_pub != 1 or fprs != [CLAUDE_APT_KEY_FINGERPRINT.upper()]:
+            warn(f"Claude Code install REFUSED: {CLAUDE_APT_KEY_URL} is not exactly one key with "
+                 f"fingerprint {CLAUDE_APT_KEY_FINGERPRINT} (got {n_pub} key(s): {fprs}). Nothing installed.")
+            return
+        srcfile = Path(tmp) / "claude-code.list"
+        srcfile.write_text(f"deb [signed-by={CLAUDE_APT_KEY_PATH}] {CLAUDE_APT_REPO_URL} "
+                           f"{CLAUDE_APT_SUITE} {CLAUDE_APT_COMPONENT}\n", encoding="utf-8")
+        steps = [
+            ["install", "-d", "-m", "0755", str(Path(CLAUDE_APT_KEY_PATH).parent)],
+            ["install", "-m", "0644", str(keyfile), CLAUDE_APT_KEY_PATH],
+            ["install", "-m", "0644", str(srcfile), CLAUDE_APT_SOURCE_PATH],
+            ["apt-get", "update", "-qq"],
+            ["apt-get", "install", "-y", "-qq", CLAUDE_APT_PACKAGE],
+        ]
+        for step in steps:
+            if run(step).returncode != 0:
+                warn(f"Claude Code install failed at: {' '.join(step)}")
+                return
+    success("Claude Code installed from the signed apt repo")
+    _claude_migrate_native_link()
+
+
 # ── devcontainer extras ───────────────────────────────────────────────────────
 # Retires with: #41 (Ansible role `packages`, for the binary installs and
 # ensure-delta.sh) and #44 (Ansible role `secrets`, for the credential-
@@ -372,10 +487,10 @@ if not is_windows and not shutil.which("rtk"):
 if is_devcontainer():
     log("Devcontainer extras...")
 
-    if not shutil.which("claude") and not DRY_RUN:
-        log("Installing Claude Code in container...")
-        if subprocess.run("curl -fsSL https://claude.ai/install.sh | bash", shell=True).returncode != 0:
-            warn("Claude Code install skipped (no curl or offline)")
+    # Gate on the apt package, NOT on `claude` being on PATH: a native-installer
+    # claude (~/.local/bin/claude, first on PATH, self-updating) is exactly what
+    # this should migrate to the apt build, so it must not short-circuit.
+    install_claude_code_apt()
 
     if not shutil.which("gh") and not DRY_RUN:
         log("Installing gh in container...")
