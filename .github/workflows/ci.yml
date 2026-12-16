@@ -72,6 +72,9 @@ jobs:
       - name: python3 tests/test_hookspath_repo_guard.py (issue #70 core.hooksPath repo guard)
         run: python3 tests/test_hookspath_repo_guard.py -v
 
+      - name: python3 tests/test_install_sh_git_env.py (issue #76 install.sh self-update git env scrub)
+        run: python3 tests/test_install_sh_git_env.py -v
+
       - name: python3 tests/test_ensure_jq.py (issue #88 jq guard message + ensure-jq.sh)
         run: python3 tests/test_ensure_jq.py -v
 
