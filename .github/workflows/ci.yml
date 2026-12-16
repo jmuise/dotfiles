@@ -125,6 +125,11 @@ jobs:
           bash hooks/pre-commit
           echo "hooks/pre-commit passed: never-merge invariant intact"
 
+      # The hook shells out to jq (preinstalled on ubuntu-latest); the test
+      # fails (rather than skips) if the runner ever looks like a container.
+      - name: python3 tests/test_require_devcontainer.py (issue #112 require-devcontainer classification)
+        run: python3 tests/test_require_devcontainer.py -v
+
   # Lint gate, scoped to the operational core: the installer entrypoints, the
   # git-hook machinery, the tools/ scripts, and the Claude hook scripts.
   # severity=warning so style-only info notes do not gate merges. The rc
