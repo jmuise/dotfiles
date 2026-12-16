@@ -16,7 +16,8 @@ source of truth.
 | Debian    | `tasks/starship.yml`, `neovim.yml`, `lazygit.yml`, `yazi.yml` | (unpinned upstream GitHub releases) | yes — real run + idempotent re-run + `--check --diff`, trixie & bookworm |
 | (any, non-Windows) | `tasks/devcontainer_cli.yml`              | pinned in `defaults/main.yml`   | yes — real run + idempotent re-run + `--check --diff`          |
 | Windows   | `tasks/windows.yml`                               | `packages/scoop.txt`, `packages/winget.txt` | **no** — written, never executed (no Windows host reachable, WinRM not enabled) |
-| (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `claude`/`rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` |
+| Debian    | `tasks/claude_code_apt.yml` (via `ai_clis.yml`)   | pinned in `defaults/main.yml`   | `claude` from Anthropic's signed apt repo (#58): real run + idempotent re-run (changed=0) + `--check --diff` (fresh and already-installed, no temp dir left behind) on trixie & bookworm; bad-fingerprint failure leaves nothing under `/etc/apt` (trixie) — see "Claude Code provenance" |
+| (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` (`claude`: see the row above) |
 
 Every "yes" row above was verified with: a real `-e profile=agentic` run,
 a real `-e profile=bare` run (AI CLIs absent, everything else present), an
@@ -25,6 +26,42 @@ a separately-fresh container (no errors, sensible dry-run preview) — each
 against both a fresh `debian:trixie` and a fresh `debian:bookworm`
 container. See "Findings from verifying this role against a running
 system (#41)" below for what that surfaced and fixed.
+
+## Claude Code provenance (#58)
+
+Claude Code is installed from Anthropic's **signed apt repository** on the
+Debian family, replacing the old `curl https://claude.ai/install.sh | bash`:
+
+- Source: `deb [signed-by=/etc/apt/keyrings/claude-code.asc]
+  https://downloads.claude.ai/claude-code/apt/stable stable main`, package
+  `claude-code` (amd64/arm64; other architectures are skipped with a message).
+- The key (`https://downloads.claude.ai/keys/claude-code.asc`) is downloaded to
+  a private temp dir and checked with `gpg --show-keys --with-colons` **before**
+  it is copied to `/etc/apt/keyrings` or referenced by a source: the file must
+  contain exactly one primary key whose fingerprint equals the pinned
+  `packages_claude_apt_key_fingerprint`
+  (`31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`, "Anthropic Claude Code Release
+  Signing"). A mismatch fails the play and leaves nothing under `/etc/apt`.
+  URLs, fingerprint, suite, component and package name are all defaults in
+  `defaults/main.yml`; `legacy/provision_legacy.py` mirrors them (keep in sync).
+- **No self-update.** Unlike the native installer, apt builds don't update
+  themselves: upgrade with `sudo apt update && sudo apt upgrade` (or re-run
+  this role, which only ensures presence).
+- Escalation uses the role's `packages_apt_become` knob; no other host needs root.
+- `--check` on a host without gpg yet cannot preview the key/source/package steps
+  (gnupg is only simulated); it prints a note and skips them instead of failing.
+- Non-Debian, non-Windows hosts: skipped with a message (there is no
+  `curl | bash` fallback). Native Windows forwards `claude` into WSL.
+  (WinGet `Anthropic.ClaudeCode` exists if native Windows is ever wanted.)
+
+**Migration from the native installer.** After the apt install succeeds, the
+role removes `~/.local/bin/claude` **only if** it is a symlink resolving under
+`~/.local/share/claude/` (the native installer's layout; it shadows
+`/usr/bin/claude` because `~/.local/bin` is first on `PATH`, and would keep
+self-updating). A regular file, or a symlink pointing anywhere else, is left
+untouched. `~/.local/share/claude` (old versions) and `~/.claude` (settings,
+history) are **not** touched: once you're happy with the apt build, remove the
+old versions by hand with `rm -rf ~/.local/share/claude`.
 
 ## Profile gating
 
@@ -162,7 +199,8 @@ legacy's `is_devcontainer()` block when applied to a devcontainer-like
 target: `tasks/apt.yml` already installs `gh` (already in `packages/apt.txt`),
 `tasks/delta.yml`'s apt-availability fallback covers the same gap
 `git/ensure-delta.sh` was written for, and `tasks/ai_clis.yml` installs
-claude/rtk regardless of container-ness. What legacy's
+claude (Debian family, via the signed apt repo) and rtk regardless of
+container-ness. What legacy's
 `is_devcontainer()` block does that this role does **not** yet reproduce is
 the credential-forwarding checks and onboarding pre-configuration — that's
 `secrets` (#44) territory, not `packages`.

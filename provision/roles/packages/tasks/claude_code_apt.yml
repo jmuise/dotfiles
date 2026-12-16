@@ -1,0 +1,202 @@
+---
+# Claude Code from Anthropic's signed apt repository (#58), Debian family only.
+# Imported from ai_clis.yml (so already gated on want_ai_clis).
+#
+# Order matters: the key is downloaded to a private temp dir and its
+# fingerprint verified BEFORE anything lands in /etc/apt; a mismatch fails the
+# play with nothing trusted and nothing added. Escalation follows the role's
+# apt convention (packages_apt_become); the migration step at the end runs as
+# the target user.
+
+- name: Skip Claude Code on a CPU architecture the apt repo does not publish
+  ansible.builtin.debug:
+    msg: >-
+      Skipping Claude Code: {{ ansible_facts['architecture'] }} is not
+      published in the Claude Code apt repo (amd64/arm64 only).
+  when: ansible_facts['architecture'] not in ['x86_64', 'aarch64']
+
+- name: Install Claude Code from the signed apt repo
+  when: ansible_facts['architecture'] in ['x86_64', 'aarch64']
+  block:
+    - name: Ensure gnupg and ca-certificates are present (key verification, https)
+      become: "{{ packages_apt_become | bool }}"
+      ansible.builtin.apt:
+        name: [gnupg, ca-certificates]
+        state: present
+        update_cache: "{{ packages_apt_update_cache | bool }}"
+        cache_valid_time: "{{ packages_apt_cache_valid_time | int }}"
+
+    # gnupg is installed just above; under --check that install is only
+    # simulated, so on a fresh host gpg does not exist yet and the (real,
+    # check_mode: false) verification below cannot run. Probe for it and, in
+    # that one case, skip the rest of the role's Claude Code work with a note
+    # rather than failing the dry run.
+    - name: Probe for gpg
+      ansible.builtin.command: sh -c 'command -v gpg'
+      register: _packages_claude_gpg_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Note that key verification cannot be previewed yet (check mode, no gpg)
+      ansible.builtin.debug:
+        msg: >-
+          --check: gpg is not installed yet (gnupg would be installed), so the
+          Claude Code key verification, source and package steps are not previewed.
+      when: ansible_check_mode and _packages_claude_gpg_probe.rc != 0
+
+    - name: Verify the key, add the signed repo and install Claude Code
+      when: not ansible_check_mode or _packages_claude_gpg_probe.rc == 0
+      block:
+        - name: Create a private work dir for the key download
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: claude-key.
+          register: _packages_claude_work
+          changed_when: false
+          check_mode: false
+
+        - name: Download the Claude Code signing key to the work dir (not yet trusted)
+          ansible.builtin.get_url:
+            url: "{{ packages_claude_apt_key_url }}"
+            dest: "{{ _packages_claude_work.path }}/claude-code.asc"
+            mode: "0600"
+            force: true
+          changed_when: false
+          check_mode: false
+
+        - name: Read the key's fingerprints with gpg
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --homedir
+              - "{{ _packages_claude_work.path }}"
+              - --batch
+              - --show-keys
+              - --with-colons
+              - "{{ _packages_claude_work.path }}/claude-code.asc"
+          register: _packages_claude_gpg
+          changed_when: false
+          check_mode: false
+
+        - name: Fail unless the key is exactly one key with the pinned fingerprint
+          # Exactly one primary key (a file carrying extra keys would have all of
+          # them trusted by signed-by) and its fingerprint must equal the pin.
+          ansible.builtin.assert:
+            that:
+              - _packages_claude_pub_count | int == 1
+              - _packages_claude_primaries | length == 1
+              - _packages_claude_primaries[0] | upper == packages_claude_apt_key_fingerprint | upper
+            fail_msg: >-
+              Refusing to trust {{ packages_claude_apt_key_url }}: expected exactly
+              one primary key with fingerprint {{ packages_claude_apt_key_fingerprint }},
+              got {{ _packages_claude_pub_count }} primary key(s) with fingerprint(s):
+              {{ _packages_claude_primaries | join(', ') }}. Nothing was installed
+              under /etc/apt.
+            quiet: true
+          vars:
+            # In --with-colons output the `fpr` record right after each `pub`
+            # record is that primary key's fingerprint (subkey fprs follow `sub`).
+            _packages_claude_primaries: >-
+              {{ _packages_claude_gpg.stdout
+                 | regex_findall('(?m)^pub:[^\n]*\nfpr:::::::::([0-9A-Fa-f]+):') }}
+            _packages_claude_pub_count: >-
+              {{ _packages_claude_gpg.stdout_lines | select('match', '^pub:') | list | length }}
+
+        - name: Ensure /etc/apt/keyrings exists
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.file:
+            path: "{{ packages_claude_apt_key_path | dirname }}"
+            state: directory
+            mode: "0755"
+
+        - name: Install the verified key
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.copy:
+            src: "{{ _packages_claude_work.path }}/claude-code.asc"
+            dest: "{{ packages_claude_apt_key_path }}"
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Add the Claude Code apt source (signed-by the pinned key)
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.copy:
+            dest: "{{ packages_claude_apt_source_path }}"
+            content: >
+              deb [signed-by={{ packages_claude_apt_key_path }}]
+              {{ packages_claude_apt_repo_url }}
+              {{ packages_claude_apt_suite }} {{ packages_claude_apt_component }}
+            owner: root
+            group: root
+            mode: "0644"
+          register: _packages_claude_source
+
+        - name: Refresh apt now that the Claude Code source is new or changed  # noqa: no-handler
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.apt:
+            update_cache: true
+          when: _packages_claude_source is changed
+
+        - name: Install Claude Code (apt does not self-update; upgrade via apt)
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.apt:
+            name: "{{ packages_claude_apt_package }}"
+            state: present
+            update_cache: "{{ packages_apt_update_cache | bool }}"
+            cache_valid_time: "{{ packages_apt_cache_valid_time | int }}"
+          # Under --check the new source is only simulated, so apt's cache has
+          # no claude-code yet and a simulated install would fail "no package".
+          when: not (ansible_check_mode and _packages_claude_source is changed)
+
+        # ── Migration off the native installer ──────────────────────────────────
+        # The native installer leaves ~/.local/bin/claude as a symlink into
+        # ~/.local/share/claude/versions/...; ~/.local/bin is first on PATH, so it
+        # would shadow /usr/bin/claude and keep self-updating. Remove ONLY that
+        # symlink, and only once the apt binary exists. Never a regular file, never
+        # a symlink pointing anywhere else. ~/.local/share/claude and ~/.claude are
+        # left alone (see README for manual removal). Runs as the target user.
+        - name: Stat the apt-installed claude binary
+          ansible.builtin.stat:
+            path: /usr/bin/claude
+          register: _packages_claude_apt_bin
+
+        - name: Stat a possible native-installer claude link
+          ansible.builtin.stat:
+            path: "{{ packages_local_bin }}/claude"
+            follow: false
+          register: _packages_claude_native
+
+        - name: Resolve the native link and the native install root
+          ansible.builtin.command:
+            argv:
+              - realpath
+              - -m
+              - --
+              - "{{ packages_local_bin }}/claude"
+              - "{{ ansible_env.HOME }}/.local/share/claude"
+          register: _packages_claude_resolved
+          changed_when: false
+          check_mode: false
+          when:
+            - _packages_claude_apt_bin.stat.exists
+            - _packages_claude_native.stat.islnk | default(false)
+
+        - name: Remove the native-installer symlink that shadows the apt binary
+          ansible.builtin.file:
+            path: "{{ packages_local_bin }}/claude"
+            state: absent
+          when:
+            - _packages_claude_apt_bin.stat.exists
+            - _packages_claude_native.stat.islnk | default(false)
+            - _packages_claude_resolved.stdout_lines | length == 2
+            - (_packages_claude_resolved.stdout_lines[0] | string).startswith((_packages_claude_resolved.stdout_lines[1] | string) ~ '/')
+  always:
+    - name: Remove the key work dir
+      ansible.builtin.file:
+        path: "{{ _packages_claude_work.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: _packages_claude_work is defined and _packages_claude_work.path is defined
