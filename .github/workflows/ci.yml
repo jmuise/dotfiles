@@ -72,6 +72,9 @@ jobs:
       - name: python3 tests/test_hookspath_repo_guard.py (issue #70 core.hooksPath repo guard)
         run: python3 tests/test_hookspath_repo_guard.py -v
 
+      - name: python3 tests/test_install_sh_git_env.py (issue #76 install.sh self-update git env scrub)
+        run: python3 tests/test_install_sh_git_env.py -v
+
       - name: python3 tests/test_ensure_jq.py (issue #88 jq guard message + ensure-jq.sh)
         run: python3 tests/test_ensure_jq.py -v
 
@@ -124,6 +127,11 @@ jobs:
         run: |
           bash hooks/pre-commit
           echo "hooks/pre-commit passed: never-merge invariant intact"
+
+      # The hook shells out to jq (preinstalled on ubuntu-latest); the test
+      # fails (rather than skips) if the runner ever looks like a container.
+      - name: python3 tests/test_require_devcontainer.py (issue #112 require-devcontainer classification)
+        run: python3 tests/test_require_devcontainer.py -v
 
   # Lint gate, scoped to the operational core: the installer entrypoints, the
   # git-hook machinery, the tools/ scripts, and the Claude hook scripts.

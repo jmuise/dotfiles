@@ -40,16 +40,40 @@ for arg in "$@"; do
   if [[ "$arg" == "--dry-run" ]]; then DRY_RUN=1; fi
 done
 
-self_update() {
+# Repo-selecting / config-injecting GIT_* variables, defined once. self_update
+# unsets them (issue #76, same class as #70) so a GIT_DIR/GIT_WORK_TREE/... leaked
+# in from a calling git hook (hooks/_dispatch.sh -> here) cannot make
+# `git -C "$DOTFILES_DIR" pull` fast-forward some OTHER repository. Keep in sync
+# with _GIT_REPO_ENV_VARS in install.py. GIT_CONFIG_KEY_<n>/GIT_CONFIG_VALUE_<n>
+# are matched by prefix below.
+GIT_SCRUB_VARS=(
+  GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+  GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+  GIT_CEILING_DIRECTORIES GIT_DISCOVERY_ACROSS_FILESYSTEM GIT_NAMESPACE
+  GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM
+)
+
+# The body is a subshell ( ... ), not { ... }, so the unsets below apply to
+# self_update's git calls only and never leak into the rest of the install.
+self_update() (
   if [[ "$DRY_RUN" == "1" ]]; then
     echo "  git -c fetch.pruneTags=false -C $DOTFILES_DIR pull --ff-only origin" >&2
     return 0
   fi
+  for scrub_var in "${GIT_SCRUB_VARS[@]}" $(compgen -A variable | grep -E '^GIT_CONFIG_(KEY|VALUE)_' || true); do
+    unset "$scrub_var"
+  done
   skip() { echo "install.sh: skipping self-update — $1" >&2; }
 
   command -v git >/dev/null 2>&1 || { skip "git not found"; return 0; }
   [[ "$(git -C "$DOTFILES_DIR" rev-parse --is-inside-work-tree 2>/dev/null || true)" == "true" ]] \
     || { skip "not a git work tree"; return 0; }
+  # An unpacked copy nested in some OTHER repo is "inside a work tree" too, but
+  # the pull would fast-forward that outer repo. Same toplevel check as
+  # install.py's (physical paths; a linked worktree is its own toplevel, so passes).
+  git_top="$(git -C "$DOTFILES_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+  [[ -n "$git_top" && "$(cd -P "$git_top" 2>/dev/null && pwd -P)" == "$(cd -P "$DOTFILES_DIR" && pwd -P)" ]] \
+    || { skip "$DOTFILES_DIR is not the top of its own git work tree"; return 0; }
   # Existence probe only — the URL is discarded and never interpolated into
   # anything. The remote below is the hardcoded literal 'origin'.
   git -C "$DOTFILES_DIR" remote get-url origin >/dev/null 2>&1 \
@@ -87,7 +111,7 @@ self_update() {
   echo "Continuing with the install — relinking is still worth doing." >&2
   echo "" >&2
   return 0
-}
+)
 self_update
 
 # ── python3 bootstrap (devcontainers only) ────────────────────────────────────
