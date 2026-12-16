@@ -133,32 +133,54 @@ jobs:
       - name: python3 tests/test_require_devcontainer.py (issue #112 require-devcontainer classification)
         run: python3 tests/test_require_devcontainer.py -v
 
-  # Lint gate, scoped to the operational core: the installer entrypoints, the
-  # git-hook machinery, the tools/ scripts, and the Claude hook scripts.
-  # severity=warning so style-only info notes do not gate merges. The rc
-  # fragments under shell/ and the platform helpers under git/, wsl/
-  # and secrets/ are deliberately out of scope here (see PR description).
+  # Lint gate over every tracked bash/sh file (issue #52).
+  # severity=warning so style-only info notes do not gate merges. Every
+  # tracked bash/sh file is covered except the zsh rc files (shell/.zshrc,
+  # shell/.zprofile), which shellcheck cannot parse. Shebang-less sourced
+  # fragments carry a `# shellcheck shell=bash` directive. New shell files
+  # must be added to the list below.
   shellcheck:
     name: shellcheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: shellcheck --severity=warning (operational core)
+      - name: shellcheck --severity=warning (all bash/sh files)
         run: |
           shellcheck --version
           shellcheck --severity=warning --external-sources \
             install.sh \
             bootstrap/bootstrap.sh \
             hooks/pre-commit \
+            hooks/post-checkout \
+            hooks/post-merge \
+            hooks/post-rewrite \
             hooks/_dispatch.sh \
             tools/smart-editor.sh \
             tools/start-project.sh \
             tools/ensure-jq.sh \
+            tools/check-claude-token.sh \
             claude/hooks/_lib/jq.sh \
             claude/hooks/block-ai-attribution.sh \
             claude/hooks/block-pr-merge.sh \
-            claude/hooks/require-devcontainer.sh
+            claude/hooks/require-devcontainer.sh \
+            claude/hooks/rtk-rewrite.sh \
+            claude/statusline-command.sh \
+            git/ensure-delta.sh \
+            git/ensure-gcm.sh \
+            profile/profile.sh \
+            profile/run-tests.sh \
+            profile/test_profile.sh \
+            secrets/setup-claude-token.sh \
+            secrets/setup-openrouter-key.sh \
+            shell/aliases.sh \
+            shell/doctor.sh \
+            shell/exports.sh \
+            shell/self-heal.sh \
+            shell/.bashrc \
+            shell/.bash_profile \
+            wsl/bridge-gcm.sh \
+            wsl/migrate-gitconfig-credential.sh
 
   # Ansible gate for provision/ (issue #56): nothing else in this workflow
   # inspects Ansible content. Syntax check + ansible-lint at the `production`

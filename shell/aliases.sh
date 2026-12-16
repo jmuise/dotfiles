@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # aliases.sh — shared aliases
 # Sourced by .bashrc and .zshrc
 
@@ -13,7 +14,7 @@ if command -v eza &>/dev/null; then
   alias ls='eza --icons --group-directories-first'
   alias ll='eza -la --icons --group-directories-first --git'
   alias lt='eza --tree --icons -L 2'
-elif ls --color=auto &>/dev/null 2>&1; then
+elif command ls --color=auto &>/dev/null; then
   alias ls='ls --color=auto'
   alias ll='ls -lAh --color=auto'
 else
@@ -56,7 +57,12 @@ alias c.='code .'
 
 # ── network ───────────────────────────────────────────────────────────────────
 alias ip='curl -fsSL https://api.ipify.org && echo'
-alias localip="ipconfig getifaddr en0 2>/dev/null || hostname -I | awk '{print \$1}'"
+# A function, not an alias: shellcheck SC2142 flags `$1` in an alias body, and a
+# function avoids the nested-quote escaping. (macOS `ipconfig` branch dropped
+# with macOS support.)
+localip() {
+  hostname -I 2>/dev/null | awk '{print $1}'
+}
 alias ports='ss -tulnp 2>/dev/null || netstat -tulnp'
 
 # ── utils ─────────────────────────────────────────────────────────────────────

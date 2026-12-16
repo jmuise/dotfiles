@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # self-heal.sh — periodically re-applies install.sh so drift (a clobbered
 # symlink, a stale rendered ~/.gitconfig, a template bugfix that landed
 # upstream) self-corrects without a manual re-run or a git operation in this
