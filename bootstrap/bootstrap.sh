@@ -89,7 +89,6 @@ detect_os_family() {
         *) die "unsupported Linux distro (ID=${ID:-unknown}) — bootstrap.sh supports Debian/Ubuntu only" ;;
       esac
       ;;
-    Darwin) echo macos ;;
     *) die "unsupported OS: $(uname -s)" ;;
   esac
 }
@@ -112,31 +111,6 @@ install_prereqs_debian() {
   log "installing apt prerequisites: ${missing[*]}"
   as_root env DEBIAN_FRONTEND=noninteractive apt-get update
   as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
-}
-
-# UNVERIFIED — no Mac was reachable while writing this script (mirrors the
-# same caveat already recorded for provision/roles/packages/tasks/homebrew.yml
-# in PR #55). Homebrew is required rather than auto-installed: piping the
-# Homebrew installer through another curl|bash is one indirection too many
-# for an unverified path.
-install_prereqs_macos() {
-  local dry_run="$1" pkgs="git python3 pipx" p missing=()
-  warn "macOS support in bootstrap.sh is UNVERIFIED — see bootstrap/README.md"
-  command -v brew >/dev/null 2>&1 \
-    || die "Homebrew not found. Install it from https://brew.sh, then re-run bootstrap.sh."
-  for p in $pkgs; do
-    brew list --formula "$p" >/dev/null 2>&1 || missing+=("$p")
-  done
-  if [ "${#missing[@]}" -eq 0 ]; then
-    log "brew prerequisites already present ($pkgs)"
-    return 0
-  fi
-  if [ "$dry_run" -eq 1 ]; then
-    log "[dry-run] would run: brew install ${missing[*]}"
-    return 0
-  fi
-  log "installing brew prerequisites: ${missing[*]}"
-  brew install "${missing[@]}"
 }
 
 install_ansible_via_pipx() {
@@ -426,7 +400,6 @@ main() {
 
   case "$family" in
     debian) install_prereqs_debian "$dry_run" ;;
-    macos)  install_prereqs_macos "$dry_run" ;;
   esac
 
   install_ansible_via_pipx "$dry_run"

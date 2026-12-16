@@ -71,7 +71,6 @@ machine converges rather than repeating work.
 | OS | Status |
 | --- | --- |
 | Debian / Ubuntu (incl. WSL) | Verified — see the PR that introduced this file for container-based verification output. |
-| macOS | **Written but UNVERIFIED.** No Mac was reachable while writing this script (same caveat already recorded for `provision/roles/packages/tasks/homebrew.yml` in PR #55). Homebrew must already be installed; `bootstrap.sh` does not install it for you — piping the Homebrew installer through another `curl \| bash` was judged one indirection too many for a path nobody has run yet. |
 | Windows (native) | Not applicable here — `install.ps1` brings up WSL + Debian + Python and then invokes this script inside WSL. |
 
 ## Not done here (by design)

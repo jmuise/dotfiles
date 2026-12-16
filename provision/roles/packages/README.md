@@ -1,8 +1,9 @@
 # role: packages
 
 Installs OS packages from the repo's existing manifests, the binary/CLI
-tools that aren't apt/Brewfile-packaged (starship, neovim, lazygit, yazi,
-devcontainer CLI), profile-gated AI CLIs (Claude Code, rtk), and the Windows Scoop/winget package sets. Keeps **no
+tools that aren't apt-packaged (starship, neovim, lazygit, yazi,
+devcontainer CLI), profile-gated AI CLIs (Claude Code, rtk), and the Windows
+Scoop/winget package sets. Keeps **no
 package list of its own** — the manifests at the repo root stay the single
 source of truth.
 
@@ -14,7 +15,6 @@ source of truth.
 | Debian    | `tasks/delta.yml`                                 | (fallback; no manifest)         | yes — bookworm fallback path, trixie apt-available path       |
 | Debian    | `tasks/starship.yml`, `neovim.yml`, `lazygit.yml`, `yazi.yml` | (unpinned upstream GitHub releases) | yes — real run + idempotent re-run + `--check --diff`, trixie & bookworm |
 | (any, non-Windows) | `tasks/devcontainer_cli.yml`              | pinned in `defaults/main.yml`   | yes — real run + idempotent re-run + `--check --diff`          |
-| Darwin    | `tasks/homebrew.yml`                              | `packages/Brewfile`             | **no** — written, never executed (no Mac reachable)            |
 | Windows   | `tasks/windows.yml`                               | `packages/scoop.txt`, `packages/winget.txt` | **no** — written, never executed (no Windows host reachable, WinRM not enabled) |
 | (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `claude`/`rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` |
 
@@ -40,7 +40,7 @@ This is a **deliberate behaviour change from legacy**:
 epic #35) requires AI CLIs to stay gated on `profile != bare`, so rtk joins
 Claude Code under that gate here, rather than reproducing legacy's ungated
 behaviour verbatim. Everything
-else in this role (apt/brew/scoop/winget packages, starship, neovim,
+else in this role (apt/scoop/winget packages, starship, neovim,
 lazygit, yazi, devcontainer CLI, delta) is **not** profile-gated, matching
 legacy exactly.
 
@@ -69,8 +69,6 @@ can't silently drift while both are alive.
 
 - `apt.txt` / `scoop.txt` / `winget.txt`: strip `#` comments (inline +
   full-line), trim, drop blanks.
-- `Brewfile`: `regex_findall` for `^tap "…"`, `^brew "…"`, `^cask "…"`;
-  trailing `# comments` are ignored by the pattern.
 
 None of these parsers re-list packages — they read the file byte-for-byte
 via `slurp` at play time (delegated to `localhost` in `tasks/windows.yml`,
@@ -152,8 +150,7 @@ would remove that fallback entirely.
 
 No Windows host was reachable while writing this role, and WinRM must not
 be enabled on this host per the task brief — this branch has **never
-executed**. Treat it exactly like `tasks/homebrew.yml`: written and
-reviewed, not tested. First person with a reachable Windows target (WinRM
+executed**. Written and reviewed, not tested. First person with a reachable Windows target (WinRM
 configured) should dry-run `site.yml --check --diff` against it and report
 back.
 
@@ -182,4 +179,3 @@ of scope for this role/issue; see this PR's retirement-proposal table.
   "Devcontainer targets" above).
 - Credential-store seeding, credential-forwarding checks, Claude Code
   onboarding pre-configuration (`secrets`, #44).
-- macOS defaults (`macos`, #42).

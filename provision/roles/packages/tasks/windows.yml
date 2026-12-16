@@ -3,10 +3,10 @@
 # │  WRITTEN BUT UNVERIFIED ON WINDOWS.                                      │
 # │  No Windows host is reachable from the environment this role was built  │
 # │  in, and WinRM must not be enabled on that host per this task's brief.  │
-# │  This branch has never actually run. Do not treat it as tested -- treat │
-# │  it exactly like tasks/homebrew.yml. The first person with a reachable  │
-# │  Windows target (WinRM configured) should dry-run `site.yml --check     │
-# │  --diff` against it and report back before this is trusted.             │
+# │  This branch has never actually run. Do not treat it as tested. The     │
+# │  first person with a reachable Windows target (WinRM configured) should │
+# │  dry-run `site.yml --check --diff` against it and report back before   │
+# │  this is trusted.                                                      │
 # └─────────────────────────────────────────────────────────────────────────┘
 #
 # Ansible-role equivalent of install.ps1's Scoop + winget package-apply
@@ -33,7 +33,7 @@
 # than grown into a bespoke module here.
 #
 # Manifests live on the *controller*, not necessarily on the Windows target
-# (unlike the Debian/Darwin branches, where target == controller today via
+# (unlike the Debian branch, where target == controller today via
 # inventory/hosts.yml's connection: local) -- slurp below is explicitly
 # delegated to localhost so it reads the repo checkout, not the remote host.
 

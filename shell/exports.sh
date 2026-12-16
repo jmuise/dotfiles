@@ -36,13 +36,6 @@ path_prepend "$HOME/.local/bin"
 path_prepend "$HOME/bin"
 path_prepend "/usr/local/bin"
 
-# Homebrew (macOS + Linux)
-if [[ -x "/opt/homebrew/bin/brew" ]]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-elif [[ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]]; then
-  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-fi
-
 # Node version manager (nvm)
 export NVM_DIR="$HOME/.nvm"
 [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
@@ -69,7 +62,14 @@ fi
 # provision/roles/wsl (tasks/ssh_agent_bridge.yml). The Dev Containers
 # extension then forwards this SSH_AUTH_SOCK into every devcontainer, so keys
 # never have to be copied into one. Skipped when:
-#   - an agent socket is already live (e.g. this shell came in over `ssh -A`),
+#   - SSH_AUTH_SOCK already points at this relay, or at another live agent
+#     that holds keys (e.g. this shell came in over `ssh -A`). An agent with
+#     NO keys doesn't count: Debian's openssh-client ships a systemd user
+#     ssh-agent.socket, so with systemd on, every WSL login gets
+#     SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/openssh_agent -- live, but empty -- and
+#     deferring to it would hide the Windows keys. (Once you `ssh-add` a key
+#     into that agent it has keys and is kept; to use it while it's still
+#     empty, point SSH_AUTH_SOCK back at it yourself),
 #   - this isn't a WSL distro session, or is a container (the agent arrives
 #     forwarded there, not relayed) -- WSL sets WSL_DISTRO_NAME for distro
 #     sessions and containers don't inherit it,
@@ -84,7 +84,19 @@ fi
 # log instead of being discarded.
 _wsl_agent_bin="$HOME/.local/bin/wsl2-ssh-agent"
 _wsl_agent_sock="$HOME/.ssh/wsl2-ssh-agent.sock"
-if [[ ! -S "${SSH_AUTH_SOCK:-}" ]] \
+# Keep the current agent only if it's this relay, or a live agent with keys.
+# `ssh-add -l` exits 0 only when the agent lists at least one identity
+# (1 = no identities, 2 = unreachable); bounded by `timeout` so a wedged
+# agent can't hang shell startup.
+_wsl_agent_keep=0
+if [[ "${SSH_AUTH_SOCK:-}" == "$_wsl_agent_sock" && -S "$_wsl_agent_sock" ]]; then
+  _wsl_agent_keep=1
+elif [[ -S "${SSH_AUTH_SOCK:-}" ]] \
+     && command -v ssh-add &>/dev/null && command -v timeout &>/dev/null \
+     && timeout 2 ssh-add -l &>/dev/null; then
+  _wsl_agent_keep=1
+fi
+if (( ! _wsl_agent_keep )) \
    && [[ -n "${WSL_DISTRO_NAME:-}" && ! -f /.dockerenv && -z "${REMOTE_CONTAINERS:-}" ]] \
    && [[ -e /proc/sys/fs/binfmt_misc/WSLInterop || -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]] \
    && [[ -x "$_wsl_agent_bin" ]]; then
@@ -99,7 +111,7 @@ if [[ ! -S "${SSH_AUTH_SOCK:-}" ]] \
   done
   [[ -S "$_wsl_agent_sock" ]] && export SSH_AUTH_SOCK="$_wsl_agent_sock"
 fi
-unset _wsl_agent_bin _wsl_agent_sock _wsl_agent_try
+unset _wsl_agent_bin _wsl_agent_sock _wsl_agent_try _wsl_agent_keep
 
 # fzf defaults
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'

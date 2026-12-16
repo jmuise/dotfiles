@@ -56,7 +56,6 @@ bindkey '^[[3~' delete-char
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
 for p in \
   /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
-  /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
   "$HOME/.zsh/zsh-autosuggestions/zsh-autosuggestions.zsh"; do
   [[ -f "$p" ]] && source "$p" && break
 done
@@ -64,7 +63,6 @@ done
 # zsh-syntax-highlighting (must be last)
 for p in \
   /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
-  /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
   "$HOME/.zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"; do
   [[ -f "$p" ]] && source "$p" && break
 done

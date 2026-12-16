@@ -264,7 +264,7 @@ subset of the playbook that does not need root.
 
 Per the epic's standing "contribute the gap, don't shim it" preference:
 
-- **No local-connection analogue for Windows modules.** Linux/macOS Ansible
+- **No local-connection analogue for Windows modules.** Linux Ansible
   modules support `connection: local` for "manage the box I'm already
   running on"; `community.windows`/`ansible.windows` modules have no
   equivalent — they require WinRM or PSRP even to manage `localhost`, which
@@ -300,8 +300,6 @@ Per the epic's standing "contribute the gap, don't shim it" preference:
 
 - Actually enabling/registering anything on a real Windows host — see
   "Why this could not be verified here" above.
-- macOS scheduling (`launchd`) — out of scope for this role; #45 scopes the
-  WSL/Linux timer branch to Linux specifically.
 - Deleting or editing any part of `install.ps1`'s scheduled-task /
   logon-sync sections, or the `packages/winget-*.ps1` scripts. This PR is
   additive only; see the retirement table in the PR description.

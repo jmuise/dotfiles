@@ -62,7 +62,7 @@ ansible-playbook site.yml -e profile=bare --tags ai_clis
 
 Added for #40's `dotfiles profile <name>` CLI: switching between
 `bare`/`inline`/`agentic` never changes the OS package manifests, only
-`want_ai_clis`, so re-running the whole `apt`/`brew` install on every profile
+`want_ai_clis`, so re-running the whole `apt` install on every profile
 switch would be slow and need privileges for no reason.
 
 `profile` is **not** defined in this tree. With no `-e profile=`, `site.yml`
@@ -91,7 +91,6 @@ manifests that already exist at the repo root:
 | Manifest              | OS family | Status                                                         |
 | --------------------- | --------- | ---------------------------------------------------------------- |
 | `packages/apt.txt`    | Debian    | **verified** — real run + idempotent re-run, trixie & bookworm containers |
-| `packages/Brewfile`   | macOS     | **written but UNVERIFIED** — no Mac was reachable; never executed |
 | `packages/scoop.txt`  | Windows   | **written but UNVERIFIED** — no Windows host reachable; never executed |
 | `packages/winget.txt` | Windows   | **written but UNVERIFIED** — no Windows host reachable; never executed |
 
@@ -116,12 +115,6 @@ did not have out of the box:
 
 Per the standing "contribute the gap, don't shim it" preference:
 
-- **`community.general` has no Brewfile-native module.** `homebrew`,
-  `homebrew_cask`, `homebrew_tap` exist; there is no `homebrew_bundle`. The
-  role parses `packages/Brewfile` itself as a result. A first-class
-  `community.general.homebrew_bundle` (wrapping `brew bundle` with proper
-  check-mode / diff support) would remove that parsing and is worth proposing
-  upstream.
 - **`ansible.builtin.apt` check-mode hard-depends on `python3-apt`** with only
   a runtime error to guide you. Not a bug exactly, but the ergonomics on a
   fresh WSL/Debian box (where the package is absent and sudo may be

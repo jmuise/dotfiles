@@ -2,7 +2,7 @@
 # Retires the binary-install portion of legacy/provision_legacy.py's
 # "lazygit" section (#41). The config symlink itself stays in
 # install.py/dotfiles linking -- out of scope for this role. Debian-family
-# only -- macOS gets lazygit from the Brewfile (see tasks/homebrew.yml).
+# only.
 #
 # Version is resolved from the GitHub API at run time (latest release),
 # unpinned upstream, same as legacy; only installed when absent -- the same

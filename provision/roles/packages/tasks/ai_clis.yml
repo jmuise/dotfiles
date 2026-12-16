@@ -5,7 +5,7 @@
 # bare ⊂ inline ⊂ agentic.
 #
 # Mirrors the AI-adjacent CLIs legacy/provision_legacy.py installs on
-# Linux/macOS:
+# Linux:
 #   claude   -> official tarball installer (self-updating, unpinned upstream)
 #   rtk      -> project release script, pinned to an immutable commit +
 #               checksum-verified binary (#41; see defaults/main.yml)

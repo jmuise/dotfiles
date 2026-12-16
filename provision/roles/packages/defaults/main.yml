@@ -5,14 +5,12 @@
 # today, so there is exactly one place to edit a package.
 #
 #   packages/apt.txt    -> Debian/Ubuntu (apt)          [verified: real run + idempotent rerun, trixie & bookworm]
-#   packages/Brewfile   -> macOS (Homebrew)             [written, UNVERIFIED -- no Mac reachable]
 #   packages/scoop.txt  -> Windows (Scoop)              [written, UNVERIFIED -- no Windows host reachable]
 #   packages/winget.txt -> Windows (winget)             [written, UNVERIFIED -- no Windows host reachable]
 #
 # playbook_dir is .../provision, so the repo root is one level up.
 packages_repo_root: "{{ playbook_dir }}/.."
 packages_apt_manifest: "{{ packages_repo_root }}/packages/apt.txt"
-packages_brewfile: "{{ packages_repo_root }}/packages/Brewfile"
 packages_scoop_manifest: "{{ packages_repo_root }}/packages/scoop.txt"
 packages_winget_manifest: "{{ packages_repo_root }}/packages/winget.txt"
 
