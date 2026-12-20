@@ -371,6 +371,17 @@ if (Get-Command scoop -ErrorAction SilentlyContinue) {
     }
   }
   Pop-Location
+
+  # VS Code must come from its own user installer, which updates itself. A
+  # Scoop copy is an archive build: its Update button only downloads a zip,
+  # nothing runs `scoop update vscode`, and ~\scoop\shims precedes the user
+  # installer on PATH, so `code` from WSL keeps opening the stale copy.
+  # Settings are linked from this repo; the copy's own extensions live under
+  # ~\scoop\persist\vscode, which `scoop uninstall` (without -p) leaves alone.
+  if (Test-Path "$HOME\scoop\apps\vscode") {
+    warn "Scoop has a copy of VS Code installed. It goes stale and shadows the self-updating install on PATH."
+    Write-Host "  remedy: close VS Code, then run 'scoop uninstall vscode'"
+  }
 } else {
   warn "scoop not available — skipping packages/scoop.txt"
 }
