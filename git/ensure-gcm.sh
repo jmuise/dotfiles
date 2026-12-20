@@ -64,7 +64,7 @@ wire_up() {
 # effective config, for a helper that's active some other way (Windows-
 # native's system config, a user's own pre-existing install, etc).
 if [[ -f "$LOCAL" ]] && grep -q '^\[credential\]' "$LOCAL"; then
-  echo "~/.gitconfig.local already has a [credential] block - skipping GCM install."
+  echo "$HOME/.gitconfig.local already has a [credential] block - skipping GCM install."
   exit 0
 fi
 

@@ -36,7 +36,7 @@ if [ ! -f "$CACHE_FILE" ]; then
   RTK_VERSION=${RTK_VERSION_RAW#rtk }
   RTK_VERSION=${RTK_VERSION%% *}
   if [ -n "$RTK_VERSION" ]; then
-    IFS=. read -r MAJOR MINOR PATCH <<<"$RTK_VERSION"
+    IFS=. read -r MAJOR MINOR _PATCH <<<"$RTK_VERSION"
     # Require >= 0.23.0
     if [ "$MAJOR" -eq 0 ] && [ "$MINOR" -lt 23 ]; then
       echo "[rtk] WARNING: rtk $RTK_VERSION is too old (need >= 0.23.0). Upgrade: cargo install rtk" >&2

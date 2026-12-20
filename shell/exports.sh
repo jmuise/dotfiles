@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # exports.sh — environment variables
 # Sourced by .bashrc and .zshrc
 

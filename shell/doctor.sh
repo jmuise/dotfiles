@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # doctor.sh — lightweight environment health check
 # Sourced by .bashrc/.zshrc at the start of every interactive shell (see
 # ~/.doctor, symlinked by install.sh). Warns, never blocks - replaces the old

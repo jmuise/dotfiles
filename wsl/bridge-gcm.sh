@@ -44,7 +44,7 @@ fi
 GCM_EXE="$(cat "$GCM_PATH_FILE")"
 
 if [[ -f "$LOCAL" ]] && grep -q '^\[credential\]' "$LOCAL"; then
-  echo "~/.gitconfig.local already has a [credential] block - skipping bridge."
+  echo "$HOME/.gitconfig.local already has a [credential] block - skipping bridge."
   exit 0
 fi
 
