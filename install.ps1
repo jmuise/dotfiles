@@ -424,6 +424,22 @@ if ($DryRun) {
   success "Logon sync launcher: $startupScript"
 }
 
+# Weekly Scoop upgrade — install above only adds missing packages, so nothing
+# else ever moves an installed Scoop app forward. Same Startup-folder launcher
+# approach as logon sync (no Scheduled Task, for the same policy reason); the
+# script throttles itself to once every 7 days. Run under Windows PowerShell,
+# not Scoop's pwsh, so Scoop can upgrade pwsh too.
+$scoopUpdateLauncher = Join-Path $startupDir "dotfiles-scoop-update-weekly.vbs"
+$scoopUpdateCmd      = 'powershell.exe -NoLogo -NoProfile -File ""' + "$DOTFILES\packages\scoop-update-weekly.ps1" + '""'
+$scoopUpdateVbs      = 'Set WshShell = CreateObject("WScript.Shell")' + "`r`n" +
+                       'WshShell.Run "' + $scoopUpdateCmd + '", 0, False' + "`r`n"
+if ($DryRun) {
+  Write-Host "  weekly scoop update launcher: → $scoopUpdateLauncher"
+} else {
+  Set-Content -Path $scoopUpdateLauncher -Value $scoopUpdateVbs -Encoding ASCII -NoNewline
+  success "Weekly Scoop update launcher: $scoopUpdateLauncher"
+}
+
 # SSH — icacls permissions (mirrors install.py's chmod 700/600 for Unix;
 # OpenSSH refuses to use a config/key it considers world/group-readable).
 # Best-effort — never blocks the rest of the install if icacls fails.
