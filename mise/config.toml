@@ -35,6 +35,15 @@ node = "26"
 #         record trust for the current directory's config WITHOUT prompting.
 #         Don't run them inside a clone you haven't vetted. (A shim itself
 #         never records trust.)
+#   - not_found_system_fallback = false: when a shim can't resolve the
+#     version a project pins, fail instead of silently running another
+#     same-named binary further down PATH (default true; e.g. a leftover
+#     Debian /usr/bin/node). mise documents this pair, with auto_install /
+#     not_found_auto_install off, as the way to make such a shim fail.
+#     Consequences: a `node system` pin now errors instead of running the
+#     system node, and in a project pinning a Node version that is missing
+#     (or lacks the devcontainer CLI) the `devcontainer` shim errors rather
+#     than finding some other copy on PATH. Both fail closed, naming the cause.
 #   - enable_backends: allowlist. Only built-in tools (core: node), aqua and
 #     github may resolve. A denylist is not enough: named vfox plugins are
 #     checked by their own plugin name, not as `vfox`. This does not affect
@@ -45,4 +54,5 @@ node = "26"
 #     the devcontainer CLI in fresh clones) rather than falling back to the
 #     global pin.
 auto_install = false
+not_found_system_fallback = false
 enable_backends = ["core", "aqua", "github"]

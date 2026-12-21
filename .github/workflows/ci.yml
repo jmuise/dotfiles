@@ -205,15 +205,28 @@ jobs:
           want=$(sed -n 's/^packages_mise_apt_key_fingerprint: *"\([0-9A-F]*\)".*/\1/p' "$defaults")
           repo=$(sed -n 's/^packages_mise_apt_repo_url: *"\([^"]*\)".*/\1/p' "$defaults")
           key=$(sed -n 's/^packages_mise_apt_key_url: *"\([^"]*\)".*/\1/p' "$defaults")
-          test -n "$want" && test -n "$repo" && test -n "$key"
+          # One check per line: under set -e, a failure inside an && chain
+          # (other than its last command) does not stop the script.
+          for v in want repo key; do
+            if [ -z "${!v}" ]; then
+              echo "::error::could not read packages_mise_apt_{key_fingerprint,repo_url,key_url} ($v is empty) from $defaults" >&2
+              exit 1
+            fi
+          done
           curl -fsSL --retry 3 "$key" -o /tmp/mise.pub
           # Exactly one primary key, and it must be the pinned one: the whole
           # file goes into signed-by, so a second key would also be trusted.
           keys=$(gpg --show-keys --with-colons /tmp/mise.pub)
-          test "$(grep -c '^pub:' <<<"$keys")" = 1
+          if [ "$(grep -c '^pub:' <<<"$keys" || true)" != 1 ]; then
+            echo "::error::$key must contain exactly one primary key" >&2
+            exit 1
+          fi
           got=$(awk -F: '/^fpr/{print $10; exit}' <<<"$keys")
           echo "want=$want got=$got"
-          test "$got" = "$want"
+          if [ "$got" != "$want" ]; then
+            echo "::error::mise key fingerprint $got does not match the pinned $want" >&2
+            exit 1
+          fi
           sudo install -dm755 /etc/apt/keyrings
           gpg --dearmor </tmp/mise.pub | sudo tee /etc/apt/keyrings/mise.gpg >/dev/null
           echo "deb [signed-by=/etc/apt/keyrings/mise.gpg arch=amd64] $repo stable main" \

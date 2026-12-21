@@ -52,6 +52,11 @@ class MiseConfigTest(unittest.TestCase):
         # #126: project files must not trigger downloads through shims.
         self.assertIs(self.cfg["settings"]["auto_install"], False)
 
+    def test_shims_never_fall_back_to_system_binaries(self):
+        # #126 / PR #129 review: an unresolved pin must fail, not run e.g. a
+        # leftover Debian /usr/bin/node.
+        self.assertIs(self.cfg["settings"]["not_found_system_fallback"], False)
+
     def test_backend_allowlist_is_exact(self):
         # An allowlist, not a denylist: named vfox plugins bypass a
         # `disable_backends = ["vfox"]` entry (#126 / PR #129 review).

@@ -18,14 +18,30 @@ sandbox=$(mktemp -d)
 trap 'rm -rf "$sandbox"' EXIT
 
 # Fresh environment: drop any MISE_* the caller set, and point HOME at the
-# sandbox, linking the global config exactly as install.py does.
+# sandbox, linking the global config exactly as install.py does. Changing
+# HOME is not enough on its own: mise also reads system config (/etc/mise),
+# system installs, and every parent directory's project config, so redirect
+# the first two into the sandbox and stop the search at its boundary.
 while IFS= read -r v; do unset "$v"; done < <(compgen -e | grep '^MISE_' || true)
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
 export HOME="$sandbox/home"
-mkdir -p "$HOME/.config/mise"
+export MISE_SYSTEM_CONFIG_DIR="$sandbox/etc-mise"
+export MISE_CEILING_PATHS="$sandbox"
+# Shared system installs (/usr/local/share/mise): a node 18 there would make
+# the pin probes resolve, failing them falsely.
+export MISE_SYSTEM_DATA_DIR="$sandbox/system-data"
+mkdir -p "$HOME/.config/mise" "$MISE_SYSTEM_CONFIG_DIR"
 ln -s "$repo/mise/config.toml" "$HOME/.config/mise/config.toml"
 
+# A decoy `node` after the shims on PATH. If a shim ever falls back to a
+# system binary (not_found_system_fallback), the probes below see it, whether
+# or not the host has a real node installed.
+mkdir -p "$sandbox/sysbin"
+printf '#!/bin/sh\necho DECOY-SYSTEM-NODE\n' >"$sandbox/sysbin/node"
+chmod +x "$sandbox/sysbin/node"
+
 shims="$HOME/.local/share/mise/shims"
+probe_path="$shims:$sandbox/sysbin:/usr/bin:/bin"
 installs="$HOME/.local/share/mise/installs/node"
 fail=0
 pass() { echo "✔ $1"; }
@@ -48,10 +64,12 @@ check_pin() { # name, file, content
   local dir="$sandbox/$1" out rc=0
   mkdir -p "$dir"
   printf '%s\n' "$3" >"$dir/$2"
-  out=$(cd "$dir" && PATH="$shims:/usr/bin:/bin" node --version 2>&1) || rc=$?
+  out=$(cd "$dir" && PATH="$probe_path" node --version 2>&1) || rc=$?
   if compgen -G "$installs/$other*" >/dev/null; then
     bad "$1: shim downloaded node $other (auto-install is back on)"
     rm -rf "${installs:?}/${other:?}"*
+  elif grep -q DECOY-SYSTEM-NODE <<<"$out"; then
+    bad "$1: shim fell back to a system node (not_found_system_fallback is back on)"
   elif [ "$rc" -eq 0 ]; then
     bad "$1: shim succeeded ('$out') instead of reporting the missing version"
   elif ! grep -q "Tool not installed for shim" <<<"$out"; then
@@ -63,11 +81,17 @@ check_pin() { # name, file, content
 check_pin tool-versions .tool-versions "nodejs $other"
 check_pin mise-toml mise.toml "$(printf '[tools]\nnode = "%s"' "$other")"
 
-# Idiomatic files stay ignored: the global pin wins.
-mkdir -p "$sandbox/node-version" && echo "$other" >"$sandbox/node-version/.node-version"
-v=$(cd "$sandbox/node-version" && PATH="$shims:/usr/bin:/bin" node --version 2>&1 || true)
-[ "$v" = "$global_v" ] && pass ".node-version ignored (global $v)" \
-  || bad ".node-version changed node to '$v'"
+# Idiomatic files stay ignored: the global pin wins. Each in its own dir, so
+# a release that starts honouring just one of them is caught.
+for f in .node-version .nvmrc; do
+  mkdir -p "$sandbox/idiomatic$f" && echo "$other" >"$sandbox/idiomatic$f/$f"
+  v=$(cd "$sandbox/idiomatic$f" && PATH="$probe_path" node --version 2>&1 || true)
+  if [ "$v" = "$global_v" ]; then
+    pass "$f ignored (global $v)"
+  else
+    bad "$f changed node to '$v'"
+  fi
+done
 
 # Backend allowlist: third-party plugin backends refuse before any fetch.
 for tool in asdf:mise-plugins/mise-poetry vfox:version-fox/vfox-nodejs npm:prettier; do
