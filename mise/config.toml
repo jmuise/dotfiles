@@ -16,3 +16,24 @@
 # `mise install` take the latest 26.x patch on a fresh machine; installed
 # versions never change on their own.
 node = "26"
+
+[settings]
+# Hardening (#126), verified against mise 2026.12.14:
+#   - auto_install = false: a shim never downloads a tool because a project
+#     file asks for it. Without this, running `node` in a directory with a
+#     `.tool-versions` or an untrusted `mise.toml` (whose [tools] section is
+#     honoured without `mise trust`) fetched and ran that version. Explicit
+#     `mise install` (as the packages role runs it) is unaffected.
+#     (`exec_auto_install = false` alone does NOT stop shim downloads.)
+#     Limit: a project config that is *trusted* can set its own [settings]
+#     and turn this back on, and `mise x`/`mise exec` trusts the current
+#     directory's config without prompting. Don't run `mise x` in a clone you
+#     haven't vetted.
+#   - disable_backends: mechanically enforces "no asdf plugins" above; vfox
+#     plugins are third-party code too. Built-in node, aqua and github stay.
+#   - paranoid is deliberately left off: it makes shims fail outright in any
+#     project with an untrusted .tool-versions/mise.toml (breaking `sp` and
+#     the devcontainer CLI in fresh clones) rather than falling back to the
+#     global pin.
+auto_install = false
+disable_backends = ["asdf", "vfox"]

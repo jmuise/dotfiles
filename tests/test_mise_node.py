@@ -48,10 +48,24 @@ class MiseConfigTest(unittest.TestCase):
         for forbidden in ("global_auto", "asdf:", "self_update"):
             self.assertNotIn(forbidden, active)
 
+    def test_shims_never_auto_install(self):
+        # #126: project files must not trigger downloads through shims.
+        self.assertIs(self.cfg["settings"]["auto_install"], False)
+
+    def test_third_party_plugin_backends_disabled(self):
+        self.assertTrue({"asdf", "vfox"} <= set(self.cfg["settings"]["disable_backends"]))
+
+    def test_paranoid_not_enabled(self):
+        # Deliberately off (#126); flipping it needs a decision, not a drive-by.
+        self.assertNotIn("paranoid", self.cfg["settings"])
+
 
 class ManifestTest(unittest.TestCase):
     def test_apt_has_no_node(self):
         self.assertFalse({"nodejs", "npm"} & set(_manifest("apt.txt")))
+
+    def test_apt_has_libatomic_for_mise_node(self):
+        self.assertIn("libatomic1", _manifest("apt.txt"))
 
     def test_scoop_has_no_node(self):
         self.assertFalse([l for l in _manifest("scoop.txt") if "nodejs" in l])
