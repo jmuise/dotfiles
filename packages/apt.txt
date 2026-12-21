@@ -24,10 +24,9 @@ build-essential
 direnv
 unzip
 
-# Node.js — provides npm, needed for the devcontainer CLI install
-# (npm install -g @devcontainers/cli)
-nodejs
-npm
+# Node.js is deliberately NOT here: it comes from mise (signed apt repo, #106),
+# pinned in mise/config.toml. Debian's nodejs is 18 on bookworm, below the
+# devcontainer CLI's `engines >=20`. See provision/roles/packages/tasks/mise_*.yml.
 
 # Containers
 docker.io

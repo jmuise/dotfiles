@@ -26,7 +26,7 @@ packages_winget_manifest: "{{ packages_repo_root }}/packages/winget.txt"
 # mandated idempotent-rerun verification (#41) -- the first rerun without
 # this fix showed changed=16 instead of changed=0.
 packages_local_bin: "{{ ansible_env.HOME }}/.local/bin"
-packages_search_path: "{{ ansible_env.PATH }}:{{ packages_local_bin }}"
+packages_search_path: "{{ ansible_env.PATH }}:{{ packages_local_bin }}:{{ packages_mise_shims }}"
 
 # ── apt behaviour ────────────────────────────────────────────────────────────
 # Real provisioning runs need root to install and to refresh the apt cache.
@@ -37,7 +37,7 @@ packages_apt_update_cache: true
 packages_apt_cache_valid_time: 3600
 
 # Packages listed in apt.txt that this particular machine deliberately gets
-# from somewhere else (e.g. nodejs/npm via nvm rather than apt). Empty by
+# from somewhere else (e.g. a distro package a host builds itself). Empty by
 # default: the manifest is the source of truth and drift should be visible,
 # not silently masked. Set per-host in inventory when a divergence is
 # intentional and permanent.
@@ -97,6 +97,34 @@ packages_claude_apt_suite: stable
 packages_claude_apt_component: main
 packages_claude_apt_source_path: /etc/apt/sources.list.d/claude-code.list
 packages_claude_apt_package: claude-code
+
+# ── mise: the Node.js source (#106) ──────────────────────────────────────────
+# Node/npm come from mise (https://mise.jdx.dev), not apt: Debian's nodejs is
+# 18 on bookworm, below @devcontainers/cli's `engines >=20`. mise itself is
+# installed from its signed apt repo (tasks/mise_apt.yml, same trust model as
+# Claude Code above) and is upgraded ONLY through apt: never `mise self-update`,
+# never tool_update.global_auto (see mise/config.toml). Node is downloaded and
+# verified by mise's built-in node backend; no asdf plugins.
+# Repo: https://mise.jdx.dev/deb stable main (amd64, arm64). The fingerprint
+# was cross-checked 2026-12-20 against (1) the live key at the URL below and
+# (2) Debian's extrepo-data entry for mise; all three agreed.
+packages_mise_apt_key_url: "https://mise.jdx.dev/gpg-key.pub"
+# OpenPGP v4 primary-key fingerprint of "mise releases <release@mise.jdx.dev>"
+# (key expires 2028-01-30; bump the pin when it is rotated).
+packages_mise_apt_key_fingerprint: "24853EC9F655CE80B48E6C3A8B81C9D17413A06D"
+packages_mise_apt_key_path: /etc/apt/keyrings/mise.asc
+packages_mise_apt_repo_url: "https://mise.jdx.dev/deb"
+packages_mise_apt_suite: stable
+packages_mise_apt_component: main
+packages_mise_apt_source_path: /etc/apt/sources.list.d/mise.list
+packages_mise_apt_package: mise
+# The Node pin lives in the tracked global config; Layer 2 (install.py) links
+# it to ~/.config/mise/config.toml, but Layer 1 runs first on a new machine, so
+# the role points mise at the repo copy directly (MISE_GLOBAL_CONFIG_FILE).
+packages_mise_config: "{{ packages_repo_root }}/mise/config.toml"
+# Shims work in non-interactive shells (Ansible, the npm-installed devcontainer
+# CLI, tools/start-project.sh), unlike `mise activate`.
+packages_mise_shims: "{{ ansible_env.HOME }}/.local/share/mise/shims"
 
 # ── delta bookworm fallback (#67) ────────────────────────────────────────────
 # git-delta is not apt-installable on Debian 12 (bookworm) -- see tasks/delta.yml.

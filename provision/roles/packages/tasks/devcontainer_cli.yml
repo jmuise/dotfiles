@@ -14,12 +14,20 @@
   failed_when: false
   check_mode: false
 
-# community.general.npm hard-requires the npm executable to exist, even
-# under --check. On a truly fresh box, apt.yml's nodejs/npm install is only
-# *simulated* under --check, so probe first and preview instead of invoking
-# npm when it's not really there.
+# npm comes from mise's Node (#106): the shim in packages_mise_shims, which
+# packages_search_path includes. community.general.npm hard-requires the npm
+# executable to exist, even under --check. On a truly fresh box, the mise apt
+# install and `mise install` are only *simulated* under --check, so probe
+# first and preview instead of invoking npm when it's not really there. The
+# probe runs `npm --version` too: a shim file can exist while its Node is not
+# installed yet.
 - name: Check whether npm is available
-  ansible.builtin.command: sh -c 'command -v npm'
+  ansible.builtin.command: sh -c 'command -v npm >/dev/null && npm --version >/dev/null'
+  args:
+    chdir: "{{ ansible_env.HOME }}"
+  environment:
+    PATH: "{{ packages_search_path }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ packages_mise_config }}"
   register: _packages_devcontainer_npm_present
   changed_when: false
   failed_when: false
@@ -30,19 +38,47 @@
   ansible.builtin.debug:
     msg: >-
       would ensure @devcontainers/cli@{{ packages_devcontainers_cli_version }}
-      is installed (npm global) once nodejs/npm from packages/apt.txt is
-      actually installed
+      is installed (npm global) once mise and its Node.js are actually
+      installed
   when:
     - _packages_devcontainer_cli_present.rc != 0
     - ansible_check_mode
     - _packages_devcontainer_npm_present.rc != 0
 
+# Plain `command`, not community.general.npm: the module cannot set a cwd, so
+# under `connection: local` npm (via the mise shim) would inherit the launch
+# dir and honour a hostile .node-version / .tool-versions there. chdir to
+# $HOME keeps project configs out; MISE_GLOBAL_CONFIG_FILE supplies the
+# tracked global config (not linked into ~/.config/mise until Layer 2), so
+# the shim can resolve Node. Idempotence is the
+# `command -v devcontainer` probe above (same gate as before); the command
+# module is skipped under --check, which previews the install.
 - name: Ensure the devcontainer CLI is installed (npm global, pinned)
-  community.general.npm:
-    name: "@devcontainers/cli"
-    version: "{{ packages_devcontainers_cli_version }}"
-    global: true
-    state: present
+  ansible.builtin.command:
+    argv:
+      - "{{ packages_mise_shims }}/npm"
+      - install
+      - -g
+      - "@devcontainers/cli@{{ packages_devcontainers_cli_version }}"
+    chdir: "{{ ansible_env.HOME }}"
+  environment:
+    PATH: "{{ packages_search_path }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ packages_mise_config }}"
+  register: _packages_devcontainer_npm_install
+  changed_when: true
   when:
     - _packages_devcontainer_cli_present.rc != 0
     - not (ansible_check_mode and _packages_devcontainer_npm_present.rc != 0)
+
+# npm -g drops the new binary into the Node install's bin dir, not the shims
+# dir; mise only creates a shim for it on reshim.
+- name: Reshim mise so the devcontainer CLI is on PATH
+  ansible.builtin.command:
+    argv: [mise, reshim]
+    chdir: "{{ ansible_env.HOME }}"
+  environment:
+    PATH: "{{ packages_search_path }}"
+  changed_when: true
+  when:
+    - _packages_devcontainer_npm_install is changed
+    - not ansible_check_mode

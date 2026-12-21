@@ -25,7 +25,6 @@ main/yazi
 
 # Language runtimes
 main/python
-main/nodejs            # provides npm for the devcontainer CLI install
 
 # Editor
 main/neovim

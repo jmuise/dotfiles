@@ -1,0 +1,18 @@
+# Global mise config -- linked to ~/.config/mise/config.toml by install.py and
+# read directly by provision/roles/packages/tasks/mise_install.yml (#106).
+#
+# mise is the Node.js source for every profile (the devcontainer CLI needs it).
+# mise itself is installed from its signed apt repo and upgraded only through
+# apt. Hard rules for this file:
+#   - built-in backends only (core node here; aqua/github if tools move over,
+#     #125). No asdf plugins.
+#   - no background updates: do NOT set tool_update.global_auto or similar.
+#     Versions change when a human edits this file.
+
+[tools]
+# Node.js 26 "Lithium": Active LTS since 2026-10-28, supported to 2029-04-30
+# (https://github.com/nodejs/Release/blob/main/schedule.json). Node 24
+# "Krypton" is the older LTS still in maintenance. A major prefix lets
+# `mise install` take the latest 26.x patch on a fresh machine; installed
+# versions never change on their own.
+node = "26"

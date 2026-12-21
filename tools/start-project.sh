@@ -27,8 +27,15 @@ done
 dir="${dir:-$PWD}"
 dir="$(cd -- "$dir" && pwd)"
 
+# devcontainer is an npm global under mise's Node (#106). Its shim lives in a
+# dir only interactive shells put on PATH (shell/exports.sh), so add it here for
+# callers that are not (cron, an agent's non-interactive shell, ...).
+mise_shims="${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims"
+case ":$PATH:" in *":$mise_shims:"*) ;; *) PATH="$PATH:$mise_shims" ;; esac
+export PATH
+
 if ! command -v devcontainer >/dev/null 2>&1; then
-  echo "sp: devcontainer CLI not found. Install it with: npm install -g @devcontainers/cli" >&2
+  echo "sp: devcontainer CLI not found. Install it with: mise install, then npm install -g @devcontainers/cli" >&2
   echo "sp: (or re-run the dotfiles installer — it installs this)" >&2
   exit 1
 fi
