@@ -27,6 +27,9 @@ unzip
 # Node.js is deliberately NOT here: it comes from mise (signed apt repo, #106),
 # pinned in mise/config.toml. Debian's nodejs is 18 on bookworm, below the
 # devcontainer CLI's `engines >=20`. See provision/roles/packages/tasks/mise_*.yml.
+# mise's prebuilt Node binaries link against libatomic.so.1, which a minimal
+# Debian lacks (today it arrives only indirectly via build-essential -> gcc).
+libatomic1
 
 # Containers
 docker.io

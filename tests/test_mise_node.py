@@ -48,10 +48,32 @@ class MiseConfigTest(unittest.TestCase):
         for forbidden in ("global_auto", "asdf:", "self_update"):
             self.assertNotIn(forbidden, active)
 
+    def test_shims_never_auto_install(self):
+        # #126: project files must not trigger downloads through shims.
+        self.assertIs(self.cfg["settings"]["auto_install"], False)
+
+    def test_shims_never_fall_back_to_system_binaries(self):
+        # #126 / PR #129 review: an unresolved pin must fail, not run e.g. a
+        # leftover Debian /usr/bin/node.
+        self.assertIs(self.cfg["settings"]["not_found_system_fallback"], False)
+
+    def test_backend_allowlist_is_exact(self):
+        # An allowlist, not a denylist: named vfox plugins bypass a
+        # `disable_backends = ["vfox"]` entry (#126 / PR #129 review).
+        self.assertEqual(self.cfg["settings"]["enable_backends"], ["core", "aqua", "github"])
+        self.assertNotIn("disable_backends", self.cfg["settings"])
+
+    def test_paranoid_not_enabled(self):
+        # Deliberately off (#126); flipping it needs a decision, not a drive-by.
+        self.assertNotIn("paranoid", self.cfg["settings"])
+
 
 class ManifestTest(unittest.TestCase):
     def test_apt_has_no_node(self):
         self.assertFalse({"nodejs", "npm"} & set(_manifest("apt.txt")))
+
+    def test_apt_has_libatomic_for_mise_node(self):
+        self.assertIn("libatomic1", _manifest("apt.txt"))
 
     def test_scoop_has_no_node(self):
         self.assertFalse([l for l in _manifest("scoop.txt") if "nodejs" in l])
