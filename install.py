@@ -676,9 +676,9 @@ link(DOTFILES / "yazi", HOME / ".config" / "yazi")
 log("mise...")
 link(DOTFILES / "mise" / "config.toml", HOME / ".config" / "mise" / "config.toml")
 
-# devcontainer CLI and rtk installs (all
-# npm-global or standalone-binary installs, no linking of their own) moved to
-# legacy/provision_legacy.py -- Phase 3 packages, #41.
+# rtk (a standalone-binary install, no linking of its own) lives in
+# legacy/provision_legacy.py until #47; the devcontainer CLI is installed only by
+# the Ansible packages role (#127).
 
 log("start-project (sp)...")
 link(DOTFILES / "tools" / "start-project.sh", HOME / ".local" / "bin" / "start-project")

@@ -20,8 +20,7 @@ somewhere.
 Each section below is tagged with the Phase 3 issue expected to retire it:
 
     #41  provision/roles/packages   -- binary/CLI installs (starship, neovim,
-                                        lazygit, yazi, devcontainer
-                                        CLI, rtk, and the
+                                        lazygit, yazi, rtk, and the
                                         devcontainer-extras package installs)
     #44  provision/roles/secrets    -- credential-store seeding and
                                         credential-forwarding checks
@@ -70,11 +69,6 @@ for _stream in (sys.stdout, sys.stderr):
 
 DOTFILES = Path(__file__).parent.parent.resolve()
 HOME = Path.home()
-
-# Pinned deliberately (supply-chain hygiene — do not switch to an unpinned or
-# caret/range install). Bump by checking `npm view @devcontainers/cli version`
-# and updating this constant.
-DEVCONTAINERS_CLI_VERSION = "0.89.0"
 
 # rtk (Rust Token Killer) — installed from the project's own release script.
 # Trust model, strongest link first:
@@ -329,26 +323,11 @@ if is_linux and not shutil.which("yazi"):
             warn(f"yazi install skipped: {_e}")
 
 # ── devcontainer CLI ─────────────────────────────────────────────────────────
-# Retires with: #41 (Ansible role `packages`).
-# Installed via npm-global (npm is provided by node). Backs tools/start-project.sh
-# (the `sp` alias), which builds/starts a project's devcontainer from the
-# terminal the way VS Code's "Reopen in Container" does from its UI.
-log("devcontainer CLI...")
-if not is_windows and not shutil.which("devcontainer"):
-    if DRY_RUN:
-        print(f"  would install devcontainer CLI via: npm install -g @devcontainers/cli@{DEVCONTAINERS_CLI_VERSION}")
-    else:
-        _npm = shutil.which("npm")
-        if _npm:
-            log("Installing devcontainer CLI...")
-            _r = subprocess.run([_npm, "install", "-g", f"@devcontainers/cli@{DEVCONTAINERS_CLI_VERSION}"],
-                                capture_output=True, text=True, timeout=120)
-            if _r.returncode == 0:
-                success("devcontainer CLI installed")
-            else:
-                warn(f"devcontainer CLI install skipped (npm error): {(_r.stderr or '').strip()[:200]}")
-        else:
-            warn(f"npm not found — skipping devcontainer CLI install. Run: npm install -g @devcontainers/cli@{DEVCONTAINERS_CLI_VERSION}")
+# Removed (#127): owned by the Ansible packages role
+# (provision/roles/packages/tasks/devcontainer_cli.yml), which installs it under
+# mise's Node from $HOME. This section used whatever `npm` was on PATH --
+# nvm's or Debian's -- which would put the CLI under the wrong Node. Inside a
+# devcontainer it isn't needed: `sp` runs on the host.
 
 # ── rtk (Rust Token Killer) ──────────────────────────────────────────────────
 # Retires with: #41 (Ansible role `packages`).

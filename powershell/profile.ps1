@@ -84,7 +84,7 @@ function path    { $env:PATH -split [IO.Path]::PathSeparator }
 if (Test-Path "$env:SystemRoot\System32\wsl.exe") {
   function claude {
     $distro = if ($env:CLAUDE_WSL_DISTRO) { $env:CLAUDE_WSL_DISTRO } else { "Debian" }
-    $launch = 'PATH=$HOME/.local/bin:$HOME/bin:$PATH; if ! command -v claude >/dev/null 2>&1 && [ -s $HOME/.nvm/nvm.sh ]; then . $HOME/.nvm/nvm.sh >/dev/null 2>&1; fi; command -v claude >/dev/null 2>&1 || { echo claude: Claude Code is not installed in the $WSL_DISTRO_NAME WSL distro. Install it there, then retry. 1>&2; exit 127; }; case $(command -v claude) in /mnt/*) echo claude: only a Windows claude is visible from inside WSL - refusing to recurse. Install Claude Code in the distro. 1>&2; exit 127;; esac; exec claude "$@"'
+    $launch = 'PATH=$HOME/.local/bin:$HOME/bin:$PATH; command -v claude >/dev/null 2>&1 || { echo claude: Claude Code is not installed in the $WSL_DISTRO_NAME WSL distro. Install it there, then retry. 1>&2; exit 127; }; case $(command -v claude) in /mnt/*) echo claude: only a Windows claude is visible from inside WSL - refusing to recurse. Install Claude Code in the distro. 1>&2; exit 127;; esac; exec claude "$@"'
     & "$env:SystemRoot\System32\wsl.exe" -d $distro -e bash -lc $launch claude @args
   }
 

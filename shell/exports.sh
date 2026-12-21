@@ -37,7 +37,7 @@ path_prepend "$HOME/.local/bin"
 path_prepend "$HOME/bin"
 path_prepend "/usr/local/bin"
 
-# Node.js comes from mise (#106; replaces nvm). Shims, not `mise activate`:
+# Node.js comes from mise (#106). Shims, not `mise activate`:
 # they resolve node/npm/devcontainer in non-interactive shells too, and nothing
 # runs at prompt time. Prepended so mise's node wins over any system one.
 path_prepend "$XDG_DATA_HOME/mise/shims"

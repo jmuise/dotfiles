@@ -108,7 +108,7 @@ git-credential forwarding, since the latter is only confirmed to work for
 real git hosts, not the synthetic host `secrets/` uses for the Claude Code
 token (see [secrets/README.md](secrets/README.md)).
 
-**`sp [path]`** is the terminal equivalent of clicking "Reopen in Container" in VS Code: it builds/starts the project's devcontainer via the `devcontainer` CLI and drops you into a shell inside it. Pass `-c`/`--code` to attach VS Code to the container instead of opening a shell. Backed by `tools/start-project.sh`; the `devcontainer` CLI itself is installed by `install.py` (via `legacy/provision_legacy.py`; pinned as `DEVCONTAINERS_CLI_VERSION`).
+**`sp [path]`** is the terminal equivalent of clicking "Reopen in Container" in VS Code: it builds/starts the project's devcontainer via the `devcontainer` CLI and drops you into a shell inside it. Pass `-c`/`--code` to attach VS Code to the container instead of opening a shell. Backed by `tools/start-project.sh`; the `devcontainer` CLI itself is installed by the Ansible `packages` role as an npm global under mise's Node (`provision/roles/packages/tasks/devcontainer_cli.yml`; pinned as `packages_devcontainers_cli_version`).
 
 ## Claude Code
 
@@ -198,8 +198,9 @@ Other deliberate choices worth knowing about:
 - **A login shell plus an explicit PATH prepend.** `bash -lc` picks up
   `/etc/profile.d`, but isn't enough on its own: `~/.bashrc` returns early when
   non-interactive and `~/.profile` is skipped whenever `~/.bash_profile` exists,
-  so `~/.local/bin` and `~/bin` are prepended explicitly (with an `nvm` fallback
-  if Claude was installed through npm).
+  so `~/.local/bin` and `~/bin` are prepended explicitly. That covers both the
+  apt package (`/usr/bin/claude`) and the native installer (`~/.local/bin`); no
+  Node manager is sourced.
 
 Set `CLAUDE_WSL_DISTRO` to target a distro other than `Debian`. The function
 only speaks up in genuinely broken situations — WSL absent, distro missing, or
