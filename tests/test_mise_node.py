@@ -52,8 +52,11 @@ class MiseConfigTest(unittest.TestCase):
         # #126: project files must not trigger downloads through shims.
         self.assertIs(self.cfg["settings"]["auto_install"], False)
 
-    def test_third_party_plugin_backends_disabled(self):
-        self.assertTrue({"asdf", "vfox"} <= set(self.cfg["settings"]["disable_backends"]))
+    def test_backend_allowlist_is_exact(self):
+        # An allowlist, not a denylist: named vfox plugins bypass a
+        # `disable_backends = ["vfox"]` entry (#126 / PR #129 review).
+        self.assertEqual(self.cfg["settings"]["enable_backends"], ["core", "aqua", "github"])
+        self.assertNotIn("disable_backends", self.cfg["settings"])
 
     def test_paranoid_not_enabled(self):
         # Deliberately off (#126); flipping it needs a decision, not a drive-by.

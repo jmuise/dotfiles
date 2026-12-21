@@ -4,8 +4,8 @@
 # mise is the Node.js source for every profile (the devcontainer CLI needs it).
 # mise itself is installed from its signed apt repo and upgraded only through
 # apt. Hard rules for this file:
-#   - built-in backends only (core node here; aqua/github if tools move over,
-#     #125). No asdf plugins.
+#   - backends: core, aqua and github only, enforced by enable_backends
+#     below (#126). No asdf or vfox plugins; #125 moves tools via aqua/github.
 #   - no background updates: do NOT set tool_update.global_auto or similar.
 #     Versions change when a human edits this file.
 
@@ -18,22 +18,31 @@
 node = "26"
 
 [settings]
-# Hardening (#126), verified against mise 2026.12.14:
-#   - auto_install = false: a shim never downloads a tool because a project
-#     file asks for it. Without this, running `node` in a directory with a
-#     `.tool-versions` or an untrusted `mise.toml` (whose [tools] section is
-#     honoured without `mise trust`) fetched and ran that version. Explicit
-#     `mise install` (as the packages role runs it) is unaffected.
+# Hardening (#126), verified against mise 2026.12.14 and pinned by
+# tests/mise-shim-hardening.sh, which CI runs against real shims:
+#   - auto_install = false: a shim does not download a tool because an
+#     ordinary version pin in a project's `.tool-versions` or `mise.toml`
+#     asks for it. Without this, such a pin (honoured even in an untrusted
+#     mise.toml) fetched and ran that version. Explicit `mise install` (as
+#     the packages role runs it, from $HOME) is unaffected.
 #     (`exec_auto_install = false` alone does NOT stop shim downloads.)
-#     Limit: a project config that is *trusted* can set its own [settings]
-#     and turn this back on, and `mise x`/`mise exec` trusts the current
-#     directory's config without prompting. Don't run `mise x` in a clone you
-#     haven't vetted.
-#   - disable_backends: mechanically enforces "no asdf plugins" above; vfox
-#     plugins are third-party code too. Built-in node, aqua and github stay.
+#     Limits -- this covers ordinary pins only:
+#       * a `lazy = true` tool installs on first use even with this off.
+#         Untrusted configs are rejected outright when they declare one, so
+#         this only applies to configs you have trusted.
+#       * a trusted project config can set its own [settings] and undo this.
+#       * `mise exec`/`mise x`, `mise install`, `mise run` and `mise watch`
+#         record trust for the current directory's config WITHOUT prompting.
+#         Don't run them inside a clone you haven't vetted. (A shim itself
+#         never records trust.)
+#   - enable_backends: allowlist. Only built-in tools (core: node), aqua and
+#     github may resolve. A denylist is not enough: named vfox plugins are
+#     checked by their own plugin name, not as `vfox`. This does not affect
+#     `npm install -g` with mise's npm (the devcontainer CLI); it only
+#     governs what mise itself resolves.
 #   - paranoid is deliberately left off: it makes shims fail outright in any
 #     project with an untrusted .tool-versions/mise.toml (breaking `sp` and
 #     the devcontainer CLI in fresh clones) rather than falling back to the
 #     global pin.
 auto_install = false
-disable_backends = ["asdf", "vfox"]
+enable_backends = ["core", "aqua", "github"]
