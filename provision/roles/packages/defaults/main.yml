@@ -45,12 +45,13 @@ packages_apt_exclude: []
 
 # ── AI CLI + dev-tool pins ───────────────────────────────────────────────────
 # These constants (packages_devcontainers_cli_version, packages_rtk_version /
-# packages_rtk_installer_sha) are lifted verbatim from
+# packages_rtk_installer_sha) were lifted verbatim from
 # legacy/provision_legacy.py's DEVCONTAINERS_CLI_VERSION / RTK_VERSION /
-# RTK_INSTALLER_SHA constants (#41).
+# RTK_INSTALLER_SHA constants (#41). Legacy no longer installs the
+# devcontainer CLI (#127), so packages_devcontainers_cli_version has no copy.
 #
 # THIS FILE IS NOW THE SINGLE SOURCE OF TRUTH for these pins going forward --
-# legacy/provision_legacy.py's copies are kept only until that module retires
+# legacy/provision_legacy.py's rtk copies are kept only until that module retires
 # (its own docstring gates that on verified parity, not on this PR landing).
 # Bump here first, then mirror the same values into legacy's constants so the
 # two paths can't silently drift apart while both are alive.

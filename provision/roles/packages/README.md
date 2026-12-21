@@ -193,7 +193,10 @@ not under any profile gate: the devcontainer CLI needs Node everywhere.
   `mise reshim` after installing it so its shim exists.
 - Existing hosts: `apt` leaves a previously installed Debian `nodejs`/`npm`
   in place (removing them from `packages/apt.txt` does not uninstall them);
-  remove them by hand once mise's Node works, and `nvm` is no longer sourced.
+  remove them by hand once mise's Node works. `nvm` is no longer sourced
+  anywhere (#127); `~/.nvm` can be deleted, along with any devcontainer CLI
+  that was npm-installed under it or under Debian's Node, so the role installs
+  its own under mise.
 
 ## Windows branch (`tasks/windows.yml`) — UNVERIFIED
 

@@ -35,8 +35,10 @@ case ":$PATH:" in *":$mise_shims:"*) ;; *) PATH="$PATH:$mise_shims" ;; esac
 export PATH
 
 if ! command -v devcontainer >/dev/null 2>&1; then
-  echo "sp: devcontainer CLI not found. Install it with: mise install, then npm install -g @devcontainers/cli" >&2
-  echo "sp: (or re-run the dotfiles installer — it installs this)" >&2
+  echo "sp: devcontainer CLI not found. The dotfiles Ansible packages role installs it" >&2
+  echo "sp: (pinned, under mise's Node). From the dotfiles checkout's provision/ dir:" >&2
+  echo "sp:   ansible-playbook site.yml --tags packages" >&2
+  echo "sp: install.sh does not install it." >&2
   exit 1
 fi
 

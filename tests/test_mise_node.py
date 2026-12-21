@@ -83,6 +83,17 @@ class ManifestTest(unittest.TestCase):
         self.assertIn('packages_mise_apt_key_fingerprint: "24853EC9F655CE80B48E6C3A8B81C9D17413A06D"', d)
         self.assertIn('packages_mise_apt_repo_url: "https://mise.jdx.dev/deb"', d)
 
+    def test_no_nvm_left_in_launchers_or_docs(self):
+        # #127: nvm is gone; nothing may source or document it as a fallback.
+        for rel in ("powershell/profile.ps1", "README.md", "shell/exports.sh"):
+            self.assertNotIn("nvm", (REPO / rel).read_text(encoding="utf-8").lower(), rel)
+
+    def test_legacy_no_longer_installs_devcontainer_cli(self):
+        # #127: owned by provision/roles/packages/tasks/devcontainer_cli.yml.
+        legacy = (REPO / "legacy" / "provision_legacy.py").read_text(encoding="utf-8")
+        self.assertNotIn("@devcontainers/cli", legacy)
+        self.assertNotIn("DEVCONTAINERS_CLI_VERSION", legacy)
+
     def test_exports_use_mise_shims_not_nvm(self):
         e = (REPO / "shell" / "exports.sh").read_text(encoding="utf-8")
         self.assertIn('path_prepend "$XDG_DATA_HOME/mise/shims"', e)
