@@ -668,6 +668,14 @@ link(DOTFILES / "lazygit" / "config.yml", HOME / ".config" / "lazygit" / "config
 log("yazi...")
 link(DOTFILES / "yazi", HOME / ".config" / "yazi")
 
+# ── mise ──────────────────────────────────────────────────────────────────────
+# The mise binary (signed apt repo) and Node itself are Layer 1
+# (provision/roles/packages, #106); only the global config link is Layer 2. The
+# Ansible role reads the same file directly, so Layer 1 does not depend on this
+# link having happened first.
+log("mise...")
+link(DOTFILES / "mise" / "config.toml", HOME / ".config" / "mise" / "config.toml")
+
 # devcontainer CLI and rtk installs (all
 # npm-global or standalone-binary installs, no linking of their own) moved to
 # legacy/provision_legacy.py -- Phase 3 packages, #41.

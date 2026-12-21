@@ -1,0 +1,73 @@
+---
+# Runs `mise install` AS THE TARGET USER (never become) against the tracked
+# global config, so Node lands in ~/.local/share/mise and shims appear in
+# ~/.local/share/mise/shims (#106). Imported from main.yml after mise_apt.yml
+# and before devcontainer_cli.yml.
+#
+# MISE_GLOBAL_CONFIG_FILE points at the repo copy because Layer 1 (this play)
+# runs before Layer 2 (install.py) has linked ~/.config/mise/config.toml; the
+# link targets this same file, so both views agree afterwards.
+# Every mise command here, and the npm install in devcontainer_cli.yml, runs
+# with chdir=$HOME so mise (including the npm shim) cannot read a project
+# config (mise.toml, .tool-versions, .node-version) from whatever directory the
+# play was launched in; only the global config applies. The read-only probes
+# (`command -v mise`, `command -v devcontainer`) do not invoke mise. There is
+# deliberately no MISE_YES: nothing here prompts (verified: install, ls and
+# reshim exit 0 with stdin closed), and a blanket auto-yes would also
+# auto-accept trust/install prompts for any config that did slip in.
+# Nothing here updates mise or enables any background update: tool versions
+# only change when mise/config.toml does.
+
+- name: Check whether mise is installed
+  ansible.builtin.command: sh -c 'command -v mise'
+  environment:
+    PATH: "{{ packages_search_path }}"
+  register: _packages_mise_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# `--missing` lists tools the config asks for that are not installed yet;
+# empty output means nothing to do (keeps re-runs at changed=0).
+- name: List tools from mise/config.toml that are not installed yet
+  ansible.builtin.command:
+    argv: [mise, ls, --missing, --global, --no-header]
+    chdir: "{{ ansible_env.HOME }}"
+  environment:
+    PATH: "{{ packages_search_path }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ packages_mise_config }}"
+  register: _packages_mise_missing
+  changed_when: false
+  check_mode: false
+  when: _packages_mise_present.rc == 0
+
+- name: Preview the mise tool install (check mode, mise not yet installed)
+  ansible.builtin.debug:
+    msg: >-
+      would run `mise install` for the tools in mise/config.toml (Node.js)
+      once the mise apt package is actually installed
+  when:
+    - ansible_check_mode
+    - _packages_mise_present.rc != 0
+
+- name: Preview the mise tool install (check mode, tools missing)
+  ansible.builtin.debug:
+    msg: "would run `mise install`; missing: {{ _packages_mise_missing.stdout | trim }}"
+  when:
+    - ansible_check_mode
+    - _packages_mise_present.rc == 0
+    - (_packages_mise_missing.stdout | trim) != ''
+
+- name: Install the tools pinned in mise/config.toml
+  ansible.builtin.command:
+    argv: [mise, install]
+    chdir: "{{ ansible_env.HOME }}"
+  environment:
+    PATH: "{{ packages_search_path }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ packages_mise_config }}"
+  register: _packages_mise_install
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - _packages_mise_present.rc == 0
+    - (_packages_mise_missing.stdout | trim) != ''

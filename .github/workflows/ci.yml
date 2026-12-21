@@ -84,6 +84,9 @@ jobs:
       - name: python3 tests/test_ssh_config_render.py (no ControlMaster on Windows, ~/.ssh/sockets elsewhere)
         run: python3 tests/test_ssh_config_render.py -v
 
+      - name: python3 tests/test_mise_node.py (issue #106 mise as the Node source)
+        run: python3 tests/test_mise_node.py -v
+
       - name: bash -n on every tracked shell script
         run: |
           set -uo pipefail

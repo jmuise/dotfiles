@@ -16,6 +16,7 @@ source of truth.
 | Debian    | `tasks/starship.yml`, `neovim.yml`, `lazygit.yml`, `yazi.yml` | (unpinned upstream GitHub releases) | yes — real run + idempotent re-run + `--check --diff`, trixie & bookworm |
 | (any, non-Windows) | `tasks/devcontainer_cli.yml`              | pinned in `defaults/main.yml`   | yes — real run + idempotent re-run + `--check --diff`          |
 | Windows   | `tasks/windows.yml`                               | `packages/scoop.txt`, `packages/winget.txt` | **no** — written, never executed (no Windows host reachable, WinRM not enabled) |
+| Debian    | `tasks/mise_apt.yml`, `tasks/mise_install.yml`    | pinned in `defaults/main.yml`; Node pin in `mise/config.toml` | `mise` from its signed apt repo, then `mise install` as the user (#106) — see "mise / Node.js provenance" |
 | Debian    | `tasks/claude_code_apt.yml` (via `ai_clis.yml`)   | pinned in `defaults/main.yml`   | `claude` from Anthropic's signed apt repo (#58): real run + idempotent re-run (changed=0) + `--check --diff` (fresh and already-installed, no temp dir left behind) on trixie & bookworm; bad-fingerprint failure leaves nothing under `/etc/apt` (trixie) — see "Claude Code provenance" |
 | (any)     | `tasks/ai_clis.yml`                               | pinned in `defaults/main.yml`   | `rtk` — real run + idempotent re-run + `--check --diff`, trixie & bookworm; parity-checked against `legacy/provision_legacy.py` (`claude`: see the row above) |
 
@@ -87,7 +88,7 @@ legacy exactly.
 | ------------------------------------ | --------- | -------------------------------------------------------------- |
 | `packages_apt_become`                | `true`    | set `false` to dry-run without passwordless sudo               |
 | `packages_apt_update_cache`          | `true`    | set `false` to dry-run without root                             |
-| `packages_apt_exclude`               | `[]`      | apt.txt entries this host sources elsewhere (e.g. `nodejs`/`npm` via nvm) |
+| `packages_apt_exclude`               | `[]`      | apt.txt entries this host sources elsewhere (a package this host sources elsewhere) |
 | `packages_devcontainers_cli_version` | pinned    | **now the source of truth** — was `DEVCONTAINERS_CLI_VERSION` in legacy |
 | `packages_rtk_version` / `packages_rtk_installer_sha` | pinned | **now the source of truth** — was `RTK_VERSION` / `RTK_INSTALLER_SHA` in legacy |
 | `packages_delta_version` / `packages_delta_sha256_x86_64` / `packages_delta_sha256_arm64` | pinned | **now the source of truth** — was `DELTA_VERSION` / `DELTA_SHA256_*` in `git/ensure-delta.sh` |
@@ -168,6 +169,31 @@ all fixed in this PR:
   affected install block on `not ansible_check_mode` and adding an explicit
   `ansible.builtin.debug` preview task instead — the honest equivalent of
   legacy's own `if DRY_RUN: print(...)` branches for these same installs.
+
+## mise / Node.js provenance (#106)
+
+Node.js and npm come from [mise](https://mise.jdx.dev), not apt (Debian's
+`nodejs` is 18 on bookworm, below `@devcontainers/cli`'s `engines >=20`), and
+not under any profile gate: the devcontainer CLI needs Node everywhere.
+
+- `tasks/mise_apt.yml` is the Claude Code pattern: key downloaded to a private
+  temp dir, exactly-one-primary-key fingerprint check against
+  `packages_mise_apt_key_fingerprint`, then `signed-by` source
+  `https://mise.jdx.dev/deb stable main` (amd64/arm64). The pinned fingerprint
+  was cross-checked against the live key and Debian's extrepo-data entry.
+- `tasks/mise_install.yml` runs `mise install` as the target user (no become)
+  with `MISE_GLOBAL_CONFIG_FILE` pointing at the repo's `mise/config.toml`
+  (Layer 1 runs before install.py links it to `~/.config/mise/config.toml`).
+  Only mise's built-in `node` backend is used; no asdf plugins.
+- mise is upgraded **only through apt**. No `mise self-update`, no
+  `tool_update.global_auto`, no background updates.
+- Shims (`~/.local/share/mise/shims`) are on `packages_search_path` for the
+  role's probes and on PATH via `shell/exports.sh` and `tools/start-project.sh`.
+  The devcontainer CLI is an npm global under mise's Node; the role runs
+  `mise reshim` after installing it so its shim exists.
+- Existing hosts: `apt` leaves a previously installed Debian `nodejs`/`npm`
+  in place (removing them from `packages/apt.txt` does not uninstall them);
+  remove them by hand once mise's Node works, and `nvm` is no longer sourced.
 
 ## Windows branch (`tasks/windows.yml`) — UNVERIFIED
 

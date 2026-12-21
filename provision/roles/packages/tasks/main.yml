@@ -46,6 +46,18 @@
   when: ansible_facts['os_family'] == 'Debian'
   tags: [packages]
 
+# mise = the Node.js source (#106): signed apt repo, then `mise install` as the
+# user. Both precede devcontainer_cli.yml, which needs npm. Not profile-gated.
+- name: Install mise from its signed apt repo (Debian family)
+  ansible.builtin.import_tasks: mise_apt.yml
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: [packages]
+
+- name: Install the tools pinned in mise/config.toml (Node.js)
+  ansible.builtin.import_tasks: mise_install.yml
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: [packages]
+
 # Dev tooling, not an AI CLI -- not profile-gated (#41). Not installed on
 # native Windows (forwarded into WSL instead; see tasks/devcontainer_cli.yml).
 - name: Install the devcontainer CLI
