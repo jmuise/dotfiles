@@ -89,6 +89,7 @@ legacy exactly.
 | `packages_apt_become`                | `true`    | set `false` to dry-run without passwordless sudo               |
 | `packages_apt_update_cache`          | `true`    | set `false` to dry-run without root                             |
 | `packages_apt_exclude`               | `[]`      | apt.txt entries this host sources elsewhere (a package this host sources elsewhere) |
+| `packages_docker_ce_migrate`         | `false`   | set `true` to install `docker-ce` even though another Docker is present; removes distro/moby packages, but not one from snap or Docker Desktop |
 | `packages_devcontainers_cli_version` | pinned    | **now the source of truth** — was `DEVCONTAINERS_CLI_VERSION` in legacy |
 | `packages_rtk_version` / `packages_rtk_installer_sha` | pinned | **now the source of truth** — was `RTK_VERSION` / `RTK_INSTALLER_SHA` in legacy |
 | `packages_delta_version` / `packages_delta_sha256_x86_64` / `packages_delta_sha256_arm64` | pinned | **now the source of truth** — was `DELTA_VERSION` / `DELTA_SHA256_*` in `git/ensure-delta.sh` |
@@ -197,6 +198,33 @@ not under any profile gate: the devcontainer CLI needs Node everywhere.
   anywhere (#127); `~/.nvm` can be deleted, along with any devcontainer CLI
   that was npm-installed under it or under Debian's Node, so the role installs
   its own under mise.
+
+## Docker Engine (`tasks/docker_ce_apt.yml`)
+
+Docker comes from [Docker's own apt repo](https://docs.docker.com/engine/install/debian/)
+(`docker-ce`, `docker-ce-cli`, `containerd.io`, and the buildx and compose
+plugins), not Debian's `docker.io`, which stays on one upstream version for the
+life of a Debian release. The key handling is the same as for mise, with the
+fingerprint pinned in `packages_docker_apt_key_fingerprint`.
+
+- **No Docker installed:** installs `docker-ce`.
+- **`docker-ce` installed:** no change. Upgrade with `apt upgrade`.
+- **Any other Docker found** (Debian's or Ubuntu's packages, moby, or a `docker`
+  command from Docker Desktop's WSL integration): changes nothing and prints how
+  to migrate.
+  Replacing the engine stops every running container, so it needs
+  `-e packages_docker_ce_migrate=true`. That run downloads the new packages,
+  removes the old ones, then installs.
+
+Images, containers and volumes live in `/var/lib/docker`, which both use, and
+the old packages are removed but never purged. Going back to the older engine
+afterwards is not guaranteed to work, so back up first with
+`tools/backup-docker-volumes.sh` (steps in the repo README, "Docker"). Don't run `apt purge docker.io` later: it can
+delete `/var/lib/docker`.
+
+Using Docker without `sudo` needs membership of the `docker` group, which is
+root-equivalent, so the role does not grant it:
+`sudo usermod -aG docker "$USER"`.
 
 ## Windows branch (`tasks/windows.yml`) — UNVERIFIED
 

@@ -31,13 +31,6 @@ unzip
 # Debian lacks (today it arrives only indirectly via build-essential -> gcc).
 libatomic1
 
-# Containers
-docker.io
-docker-compose
-# docker-compose already installs its plugin to /usr/libexec/docker/cli-plugins
-# (one of docker's built-in plugin search dirs), but docker-buildx doesn't
-# ride along with anything above - install it explicitly so `docker build`'s
-# BuildKit path and `docker compose build` work without depending on Docker
-# Desktop's WSL integration (whose /mnt/wsl/docker-desktop/cli-tools mount
-# goes stale across Docker Desktop VM restarts - see wsl/.wslconfig.template).
-docker-buildx
+# Docker is deliberately NOT here: the engine, compose and buildx come from
+# Docker's own signed apt repo (Debian's docker.io stays several major versions
+# behind). See provision/roles/packages/tasks/docker_ce_apt.yml.

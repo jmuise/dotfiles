@@ -1,0 +1,235 @@
+---
+# Docker Engine, CLI, compose and buildx from Docker's signed apt repository,
+# Debian and Ubuntu only. Not profile-gated.
+#
+# An installed docker-ce is left as it is (upgrade it with apt). Any other
+# Docker already on the machine (distro packages, or a `docker` command from
+# somewhere else such as Docker Desktop's WSL integration) is also left alone
+# unless packages_docker_ce_migrate is true: replacing it stops every running
+# container, a second engine hides the first one's data, and this role can run
+# unattended (roles/scheduled).
+#
+# Same trust model as mise_apt.yml: the key is downloaded to a private temp dir
+# and its fingerprint verified BEFORE anything lands in /etc/apt; a mismatch
+# fails the play with nothing trusted, added or removed.
+
+- name: List installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+# The last test catches Docker Desktop's link in WSL, which dangles (so
+# `command -v` misses it) while Desktop is not running.
+- name: Look for a docker command that no package check would explain
+  ansible.builtin.command: >-
+    sh -c 'command -v dockerd || command -v docker
+    || { test -L /usr/bin/docker && echo /usr/bin/docker; }'
+  register: _packages_docker_command
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Work out which Docker, if any, is already here
+  ansible.builtin.set_fact:
+    _packages_docker_ce_present: "{{ 'docker-ce' in ansible_facts['packages'] }}"
+    _packages_docker_present: "{{ packages_docker_conflicting | select('in', ansible_facts['packages']) | list }}"
+    _packages_docker_supported: >-
+      {{ ansible_facts['architecture'] in ['x86_64', 'aarch64']
+         and ansible_facts['distribution'] in ['Debian', 'Ubuntu'] }}
+
+- name: Decide whether another Docker is in the way
+  ansible.builtin.set_fact:
+    _packages_docker_other: >-
+      {{ not _packages_docker_ce_present | bool
+         and (_packages_docker_present | length > 0 or _packages_docker_command.rc == 0) }}
+
+- name: Skip Docker on a platform this role does not support
+  ansible.builtin.debug:
+    msg: >-
+      Skipping Docker: only Debian/Ubuntu on amd64/arm64 are supported here, not
+      {{ ansible_facts['distribution'] }} on {{ ansible_facts['architecture'] }}.
+  when: not _packages_docker_supported | bool
+
+- name: Leave another Docker alone
+  ansible.builtin.debug:
+    msg: >-
+      Not installing docker-ce: this machine already has another Docker
+      ({{ (_packages_docker_present + [_packages_docker_command.stdout]) | select | join(', ') }}).
+      Replacing it stops every running container. Follow "Docker" in the
+      repo README to back up first, then re-run with
+      -e packages_docker_ce_migrate=true.
+  when:
+    - _packages_docker_supported | bool
+    - _packages_docker_other | bool
+    - not packages_docker_ce_migrate | bool
+
+- name: Install Docker from the signed apt repo
+  when:
+    - _packages_docker_supported | bool
+    - not _packages_docker_ce_present | bool
+    - not _packages_docker_other | bool or packages_docker_ce_migrate | bool
+  block:
+    - name: Ensure gnupg and ca-certificates are present (key verification, https)
+      become: "{{ packages_apt_become | bool }}"
+      ansible.builtin.apt:
+        name: [gnupg, ca-certificates]
+        state: present
+        update_cache: "{{ packages_apt_update_cache | bool }}"
+        cache_valid_time: "{{ packages_apt_cache_valid_time | int }}"
+
+    # gnupg is installed just above; under --check that install is only
+    # simulated, so on a fresh host gpg does not exist yet and the (real,
+    # check_mode: false) verification below cannot run. Probe for it and, in
+    # that one case, skip the rest of this file's work with a note
+    # rather than failing the dry run.
+    - name: Probe for gpg
+      ansible.builtin.command: sh -c 'command -v gpg'
+      register: _packages_docker_gpg_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Note that key verification cannot be previewed yet (check mode, no gpg)
+      ansible.builtin.debug:
+        msg: >-
+          --check: gpg is not installed yet (gnupg would be installed), so the
+          Docker key verification, source and package steps are not previewed.
+      when: ansible_check_mode and _packages_docker_gpg_probe.rc != 0
+
+    - name: Verify the key, add the signed repo and install Docker
+      when: not ansible_check_mode or _packages_docker_gpg_probe.rc == 0
+      block:
+        - name: Create a private work dir for the key download
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: docker-key.
+          register: _packages_docker_work
+          changed_when: false
+          check_mode: false
+
+        - name: Download the Docker signing key to the work dir (not yet trusted)
+          ansible.builtin.get_url:
+            url: "{{ packages_docker_apt_key_url }}"
+            dest: "{{ _packages_docker_work.path }}/docker.asc"
+            mode: "0600"
+            force: true
+          changed_when: false
+          check_mode: false
+
+        - name: Read the key's fingerprints with gpg
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --homedir
+              - "{{ _packages_docker_work.path }}"
+              - --batch
+              - --show-keys
+              - --with-colons
+              - "{{ _packages_docker_work.path }}/docker.asc"
+          register: _packages_docker_gpg
+          changed_when: false
+          check_mode: false
+
+        - name: Fail unless the key is exactly one key with the pinned fingerprint
+          # Exactly one primary key (a file carrying extra keys would have all of
+          # them trusted by signed-by) and its fingerprint must equal the pin.
+          ansible.builtin.assert:
+            that:
+              - _packages_docker_pub_count | int == 1
+              - _packages_docker_primaries | length == 1
+              - _packages_docker_primaries[0] | upper == packages_docker_apt_key_fingerprint | upper
+            fail_msg: >-
+              Refusing to trust {{ packages_docker_apt_key_url }}: expected exactly
+              one primary key with fingerprint {{ packages_docker_apt_key_fingerprint }},
+              got {{ _packages_docker_pub_count }} primary key(s) with fingerprint(s):
+              {{ _packages_docker_primaries | join(', ') }}. Nothing was installed
+              under /etc/apt.
+            quiet: true
+          vars:
+            # In --with-colons output the `fpr` record right after each `pub`
+            # record is that primary key's fingerprint (subkey fprs follow `sub`).
+            _packages_docker_primaries: >-
+              {{ _packages_docker_gpg.stdout
+                 | regex_findall('(?m)^pub:[^\n]*\nfpr:::::::::([0-9A-Fa-f]+):') }}
+            _packages_docker_pub_count: >-
+              {{ _packages_docker_gpg.stdout_lines | select('match', '^pub:') | list | length }}
+
+        - name: Ensure /etc/apt/keyrings exists
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.file:
+            path: "{{ packages_docker_apt_key_path | dirname }}"
+            state: directory
+            mode: "0755"
+
+        - name: Install the verified key
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.copy:
+            src: "{{ _packages_docker_work.path }}/docker.asc"
+            dest: "{{ packages_docker_apt_key_path }}"
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Add the Docker apt source (signed-by the pinned key)
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.copy:
+            dest: "{{ packages_docker_apt_source_path }}"
+            content: >
+              deb [signed-by={{ packages_docker_apt_key_path }}]
+              {{ packages_docker_apt_base_url }}
+              {{ packages_docker_apt_suite }} {{ packages_docker_apt_component }}
+            owner: root
+            group: root
+            mode: "0644"
+          register: _packages_docker_source
+
+        - name: Refresh apt now that the Docker source is new or changed  # noqa: no-handler
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.apt:
+            update_cache: true
+          when: _packages_docker_source is changed
+
+        # Fetch everything before removing anything, so a network failure
+        # cannot leave the machine with no Docker at all.
+        - name: Download docker-ce before removing the distro packages
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.command:
+            argv: "{{ ['apt-get', 'install', '--download-only', '-y'] + packages_docker_apt_packages }}"
+          environment:
+            DEBIAN_FRONTEND: noninteractive
+          changed_when: true
+          when:
+            - _packages_docker_present | length > 0
+            - not ansible_check_mode
+
+        # Remove, never purge: purging docker.io can delete /var/lib/docker.
+        - name: Remove the conflicting distro packages (images, containers and volumes stay)
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.apt:
+            name: "{{ _packages_docker_present }}"
+            state: absent
+            purge: false
+            autoremove: false
+          when: _packages_docker_present | length > 0
+
+        - name: Install Docker Engine (apt does not self-update; upgrade via apt)
+          become: "{{ packages_apt_become | bool }}"
+          ansible.builtin.apt:
+            name: "{{ packages_docker_apt_packages }}"
+            state: present
+            # Not mid-migration: a refresh here could want versions that were
+            # not downloaded above, after the old engine is already gone.
+            update_cache: "{{ packages_apt_update_cache | bool and _packages_docker_present | length == 0 }}"
+            # apt.py also refreshes for any non-zero cache_valid_time.
+            cache_valid_time: "{{ packages_apt_cache_valid_time | int if _packages_docker_present | length == 0 else 0 }}"
+          # Under --check the new source is only simulated, so apt's cache has
+          # no docker-ce yet and a simulated install would fail "no package".
+          when: not (ansible_check_mode and _packages_docker_source is changed)
+  always:
+    - name: Remove the key work dir
+      ansible.builtin.file:
+        path: "{{ _packages_docker_work.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      when: _packages_docker_work is defined and _packages_docker_work.path is defined

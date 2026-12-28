@@ -58,6 +58,13 @@
   when: ansible_facts['os_family'] == 'Debian'
   tags: [packages]
 
+# Docker Engine from Docker's signed apt repo. Never replaces an installed
+# distro docker.io unless packages_docker_ce_migrate is set.
+- name: Install Docker Engine from its signed apt repo (Debian family)
+  ansible.builtin.import_tasks: docker_ce_apt.yml
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: [packages, docker]
+
 # Dev tooling, not an AI CLI -- not profile-gated (#41). Not installed on
 # native Windows (forwarded into WSL instead; see tasks/devcontainer_cli.yml).
 - name: Install the devcontainer CLI
