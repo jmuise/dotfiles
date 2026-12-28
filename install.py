@@ -203,6 +203,12 @@ def _no_gui_env():
     e = os.environ.copy()
     e["GCM_INTERACTIVE"] = "never"   # Git Credential Manager: suppress all GUI dialogs
     e["GCM_NO_UI"] = "true"          # older GCM builds
+    # git's own fallback prompt, for when no helper has the credential. Older
+    # git (e.g. 2.39 on Debian 12) ignores credential.interactive=never and
+    # asks via $GIT_ASKPASS (a VS Code popup in devcontainers) or /dev/tty.
+    # Set-but-empty also stops the core.askPass / $SSH_ASKPASS fallbacks.
+    e["GIT_ASKPASS"] = ""
+    e["GIT_TERMINAL_PROMPT"] = "0"
     return e
 
 def git_credential_fill(protocol, host, username=None):
