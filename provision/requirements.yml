@@ -2,14 +2,24 @@
 # Ansible collections used by the provision/ roles. Pinned exactly so the CI
 # `ansible` job (.github/workflows/ci.yml) is reproducible; bump deliberately.
 # ansible.builtin ships with ansible-core and is not listed here.
+#
+# Installed from the upstream GitHub repos, not galaxy.ansible.com, so a Galaxy
+# outage cannot block CI. `version` is the commit the release tag in the
+# trailing comment points to: unlike a Galaxy release, a git tag can be moved.
+# To bump, take the commit from `git ls-remote --tags <repo>` (for an annotated
+# tag, the `^{}` line). Keep every dependency listed here too, or resolving it
+# falls back to Galaxy.
 collections:
-  - name: community.general
-    version: 14.1.0
-  - name: community.windows
-    version: 3.3.0
-  - name: ansible.windows
-    version: 3.9.2
-  # Transitive dependency of community.general; pinned so the install is
-  # fully reproducible rather than resolved to latest at run time.
-  - name: community.library_inventory_filtering_v1
-    version: 1.1.5
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd  # community.general 14.1.0
+  - name: https://github.com/ansible-collections/community.windows.git
+    type: git
+    version: 20464e72482c5d4c75af13a2fd62966339cf5ffc  # community.windows 3.3.0
+  - name: https://github.com/ansible-collections/ansible.windows.git
+    type: git
+    version: cbefbbd7d1f9bf1b244a0c24f29d3d4efc880651  # ansible.windows 3.9.2
+  # Dependency of community.general. The repo name lacks the collection's _v1.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # community.library_inventory_filtering_v1 1.1.5
