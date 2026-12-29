@@ -162,8 +162,9 @@ if [[ -z "${OPENROUTER_API_KEY:-}" ]] \
   unset _claude_token
 fi
 
-if [[ -z "${GH_TOKEN:-}" ]] && command -v gh &>/dev/null; then
-  _gh_token=$(gh auth token 2>/dev/null)
+if [[ -z "${GH_TOKEN:-}" ]]; then
+  _gh_token=""
+  command -v gh &>/dev/null && _gh_token=$(gh auth token 2>/dev/null)
   # A devcontainer has no persisted `gh auth login` session of its own, so
   # fall back to the same credential-forwarding channel used for the Claude
   # Code token above - install.sh pushes gh's token there from the host/WSL
@@ -173,6 +174,9 @@ if [[ -z "${GH_TOKEN:-}" ]] && command -v gh &>/dev/null; then
   # unconfigured synthetic host isn't a fast no-op. Confirmed live: `gh auth
   # token`/`gh auth status` both honor a GH_TOKEN env var directly, so no
   # `gh auth login` is needed inside the container once this is exported.
+  # Not gated on gh being installed: the sentinel can exist before gh does
+  # (gh's install failed, or self-heal.sh's install.sh run overlapped VS
+  # Code's), and a shell opened in that window never re-runs this lookup.
   if [[ -z "$_gh_token" ]] \
      && [[ -f "$XDG_CACHE_HOME/dotfiles/gh-token.configured" ]] \
      && command -v git &>/dev/null; then
