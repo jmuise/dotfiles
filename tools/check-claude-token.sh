@@ -34,7 +34,7 @@ MODEL="${DOTFILES_TOKEN_CHECK_MODEL:-claude-haiku-5-5}"
 token=""
 if [[ -f "$CACHE_DIR/claude-token.configured" ]] && command -v git &>/dev/null; then
   token=$(printf 'protocol=https\nhost=dotfiles-secrets.local\nusername=claude-code\n' \
-    | git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p' | head -n 1)
+    | GIT_ASKPASS='' GIT_TERMINAL_PROMPT=0 git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p' | head -n 1)
 fi
 [[ -z "$token" ]] && token="${CLAUDE_CODE_OAUTH_TOKEN:-}"
 
