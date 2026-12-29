@@ -387,7 +387,7 @@ if (Get-Command scoop -ErrorAction SilentlyContinue) {
 }
 
 # Winget packages — now just system-level installs that need OS integration
-# (currently only Docker Desktop). Developer tools moved to Scoop above.
+# (currently none). Developer tools moved to Scoop above.
 log "Winget packages..."
 if (Get-Command winget -ErrorAction SilentlyContinue) {
   $wingetIds = Get-Content "$DOTFILES\packages\winget.txt" |

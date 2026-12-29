@@ -3,5 +3,5 @@
 # PowerShell 7 and Python are bootstrapped earlier in install.ps1 via winget
 # before Scoop is available on a fresh machine.
 
-# Containers — needs WSL2 kernel integration, not suitable for Scoop
-Docker.DockerDesktop
+# Currently empty. Docker Desktop is deliberately NOT here: the one Docker engine
+# lives inside WSL (provision/roles/packages/tasks/docker_ce_apt.yml).

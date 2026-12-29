@@ -310,24 +310,49 @@ auto-generated WSL-distro profile, since that GUID is derived per-machine and
 isn't portable across machines. Everything else in your `settings.json`
 (color scheme, opacity, keybindings) is left untouched.
 
-### `.wslconfig` and Docker Desktop WSL integration flakiness
+### Docker
+
+The standard setup is one Docker engine, inside WSL, from Docker's own signed
+apt repo (`docker-ce`), and no Docker Desktop: two engines means two separate
+sets of images, containers and volumes.
+
+The provisioning run installs `docker-ce` on a machine with no Docker. If it
+finds any other Docker it leaves it alone and says so, because swapping the
+engine stops every running container. To move a machine over from Debian's
+`docker.io`, stop your containers, then back up and migrate:
+
+```bash
+tools/backup-docker-volumes.sh --list    # size, database type, what is in use
+tools/backup-docker-volumes.sh --all && (
+  cd provision && ansible-playbook site.yml --tags docker --ask-become-pass \
+    -e packages_docker_ce_migrate=true
+)
+```
+
+The migration only runs if every volume was backed up. To back up fewer, name
+the volumes you need instead of `--all`. `--databases` finds common database
+types only, so don't rely on it for uploads or less common databases.
+
+**Docker Desktop has to be uninstalled by hand**, and that deletes its images,
+containers and volumes. It has its own engine, so the backup above does not
+include them. In PowerShell, check `docker --context desktop-linux volume ls` and
+`docker --context desktop-linux ps -a`, and copy out anything you need first.
+
+Docker Desktop's WSL integration also leaves links in WSL that take priority
+over the real compose and buildx plugins and break without it. List them with
+`find /usr/local/lib/docker/cli-plugins -lname '/mnt/wsl/docker-desktop/*'`, and
+add `-delete` (with `sudo`) to remove them.
+
+See "Docker Engine" in `provision/roles/packages/README.md`.
+
+### `.wslconfig`
 
 `install.ps1` also renders `~/.wslconfig` (template + `~/.wslconfig.local`
 merged, same pattern as `~/.gitconfig`/`~/.ssh/config` — see
 [Machine-specific config](#machine-specific-config)) with
-`autoMemoryReclaim=dropcache` instead of WSL2's default `gradual`, and
-`packages/apt.txt` installs `docker-buildx` explicitly. Together these fix a
-recurring failure mode: Docker Desktop's own VM restarting (sleep/resume,
-or memory pressure that `gradual` reclaim has been observed to worsen)
-leaves every already-running WSL distro's `/mnt/wsl/docker-desktop/cli-tools`
-mount pointing at a now-destroyed VM session, so the `docker-compose`/
-`docker-buildx` symlinks under `/usr/local/lib/docker/cli-plugins` that
-Docker Desktop's WSL integration publishes start failing with I/O errors —
-breaking `docker compose`/`docker buildx`, and with them VS Code's Dev
-Containers extension, until `wsl --shutdown` forces a remount. Debian's own
-`docker-compose`/`docker-buildx` apt packages install real plugin binaries
-that don't depend on that mount at all, so they keep working across Docker
-Desktop VM restarts without a `wsl --shutdown`.
+`autoMemoryReclaim=dropcache` instead of WSL2's default `gradual`, whose
+background reclaim has been observed to make WSL VMs unstable under memory
+pressure.
 
 `~/.wslconfig` changes still require `wsl --shutdown` to take effect —
 `install.ps1` warns when it changes the file but never runs `wsl --shutdown`

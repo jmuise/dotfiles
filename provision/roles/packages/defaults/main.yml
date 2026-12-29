@@ -127,6 +127,54 @@ packages_mise_config: "{{ packages_repo_root }}/mise/config.toml"
 # CLI, tools/start-project.sh), unlike `mise activate`.
 packages_mise_shims: "{{ ansible_env.HOME }}/.local/share/mise/shims"
 
+# ── Docker Engine: Docker's signed apt repository ────────────────────────────
+# Replaces Debian's docker.io/docker-compose/docker-buildx, which stay on one
+# upstream version for the life of a Debian release. Same trust model as mise
+# above (tasks/docker_ce_apt.yml). Docs:
+# https://docs.docker.com/engine/install/debian/
+# The fingerprint was cross-checked 2026-12-28 against (1) the live key at the
+# URL below, (2) keyserver.ubuntu.com and (3) the key checksum in Debian's
+# extrepo-data entry for docker-ce; all agreed.
+packages_docker_apt_base_url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
+packages_docker_apt_key_url: "{{ packages_docker_apt_base_url }}/gpg"
+# OpenPGP v4 primary-key fingerprint of "Docker Release (CE deb) <docker@docker.com>".
+packages_docker_apt_key_fingerprint: "9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
+packages_docker_apt_key_path: /etc/apt/keyrings/docker.asc
+packages_docker_apt_suite: "{{ ansible_facts['distribution_release'] }}"
+packages_docker_apt_component: stable
+packages_docker_apt_source_path: /etc/apt/sources.list.d/docker.list
+packages_docker_apt_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+# Distro packages Docker's docs say to remove before installing docker-ce
+# (plus docker-cli, which Debian splits out of docker.io from trixie on, and
+# other packagings of the same engine that apt would otherwise silently replace).
+packages_docker_conflicting:
+  - docker.io
+  - docker-cli
+  - docker-compose
+  - docker-compose-v2
+  - docker-buildx
+  - docker-doc
+  - docker-engine
+  - moby-engine
+  - moby-cli
+  - moby-buildx
+  - moby-compose
+  - moby-containerd
+  - moby-runc
+  - podman-docker
+  - containerd
+  - runc
+# Replacing another Docker stops every running container, and data
+# used by the newer engine may not work with the old one again. So an ordinary
+# (possibly scheduled) run never does it: pass
+# `-e packages_docker_ce_migrate=true` after backing up your volumes.
+packages_docker_ce_migrate: false
+
 # ── delta bookworm fallback (#67) ────────────────────────────────────────────
 # git-delta is not apt-installable on Debian 12 (bookworm) -- see tasks/delta.yml.
 # Pins mirror git/ensure-delta.sh's DELTA_VERSION/DELTA_SHA256_* verbatim; that

@@ -90,6 +90,11 @@ jobs:
       - name: python3 tests/test_mise_node.py (issue #106 mise as the Node source)
         run: python3 tests/test_mise_node.py -v
 
+      - name: python3 tests/test_docker_engine.py (docker-ce sourcing + volume backup script)
+        env:
+          REQUIRE_DOCKER: "1"
+        run: python3 tests/test_docker_engine.py -v
+
       - name: bash -n on every tracked shell script
         run: |
           set -uo pipefail
@@ -166,6 +171,7 @@ jobs:
             tools/start-project.sh \
             tools/ensure-jq.sh \
             tools/check-claude-token.sh \
+            tools/backup-docker-volumes.sh \
             claude/hooks/_lib/jq.sh \
             claude/hooks/block-ai-attribution.sh \
             claude/hooks/block-pr-merge.sh \
