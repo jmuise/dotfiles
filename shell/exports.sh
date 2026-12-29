@@ -131,6 +131,10 @@ export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 # path entirely pre-setup, and the `-z` check means post-setup cost is paid
 # once per login, not once per terminal tab (child shells inherit the export).
 #
+# GIT_ASKPASS='' GIT_TERMINAL_PROMPT=0 on each lookup: git older than the one
+# that learned credential.interactive=never (e.g. 2.39 on Debian 12) ignores
+# that setting and would prompt for a password when the lookup misses.
+#
 # OpenRouter takes precedence over the Claude Pro OAuth path below: when
 # configured, ANTHROPIC_API_KEY="" forces Claude Code to use ANTHROPIC_AUTH_TOKEN
 # instead of any cached OAuth session. See secrets/setup-openrouter-key.sh.
@@ -138,7 +142,7 @@ if [[ -z "${OPENROUTER_API_KEY:-}" ]] \
    && [[ -f "$XDG_CACHE_HOME/dotfiles/openrouter-token.configured" ]] \
    && command -v git &>/dev/null; then
   _openrouter_key=$(printf 'protocol=https\nhost=dotfiles-openrouter.local\nusername=openrouter\n' \
-    | git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
+    | GIT_ASKPASS='' GIT_TERMINAL_PROMPT=0 git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
   if [[ -n "$_openrouter_key" ]]; then
     export OPENROUTER_API_KEY="$_openrouter_key"
     export ANTHROPIC_BASE_URL="https://openrouter.ai/api"
@@ -153,7 +157,7 @@ if [[ -z "${OPENROUTER_API_KEY:-}" ]] \
    && [[ -f "$XDG_CACHE_HOME/dotfiles/claude-token.configured" ]] \
    && command -v git &>/dev/null; then
   _claude_token=$(printf 'protocol=https\nhost=dotfiles-secrets.local\nusername=claude-code\n' \
-    | git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
+    | GIT_ASKPASS='' GIT_TERMINAL_PROMPT=0 git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
   [[ -n "$_claude_token" ]] && export CLAUDE_CODE_OAUTH_TOKEN="$_claude_token"
   unset _claude_token
 fi
@@ -177,7 +181,7 @@ if [[ -z "${GH_TOKEN:-}" ]]; then
      && [[ -f "$XDG_CACHE_HOME/dotfiles/gh-token.configured" ]] \
      && command -v git &>/dev/null; then
     _gh_token=$(printf 'protocol=https\nhost=dotfiles-gh.local\nusername=gh-cli\n' \
-      | git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
+      | GIT_ASKPASS='' GIT_TERMINAL_PROMPT=0 git -c credential.interactive=never credential fill 2>/dev/null | sed -n 's/^password=//p')
   fi
   [[ -n "$_gh_token" ]] && export GH_TOKEN="$_gh_token"
   unset _gh_token
